@@ -1,0 +1,25 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="16dp">
+
+    <Button android:id="@+id/btnPick" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Pick Gallery Image" />
+    <Button android:id="@+id/btnPhoto" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Take Photo Preview" />
+    <Button android:id="@+id/btnAsk" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Ask Choice Activity" />
+    <Button android:id="@+id/btnPermission" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Request Location Permission" />
+
+    <ImageView
+        android:id="@+id/imgPreview"
+        android:layout_width="match_parent"
+        android:layout_height="200dp"
+        android:layout_marginTop="8dp"
+        android:scaleType="centerCrop" />
+
+    <TextView
+        android:id="@+id/tvInfo"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingTop="8dp"
+        android:textSize="16sp" />
+</LinearLayout>

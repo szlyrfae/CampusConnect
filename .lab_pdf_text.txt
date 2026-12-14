@@ -1,0 +1,2493 @@
+
+--- PAGE 1 ---
+CSM3123 Chapter 6 Lab: Communication in Android 
+Lab overview 
+Students build one app, CampusConnect, in 17 short tasks (Lab 0, A1 to E3) over three 3-hour sessions; 
+every task implements one component from the Chapter 5 slides (5.1 to 5.19) and ends with a 
+checkpoint the instructor can sign off. 
+Learning outcomes covered 
+Slide 2 outcome Bloom Lab tasks 
+1. Explain the five categories of communication C2 Lab 0 component map, Wrap-up 
+decision table 
+2. Use Intents, Activity Result API, Fragment Result, 
+ViewModel 
+C3 A1, A2, A3, A4, A5, A6 
+3. Explain IPC; use a Bound Service with Messenger C2, C3 B1, B2 
+4. Call APIs with Retrofit and OkHttp C3 C1 
+5. Explain WebSocket, Bluetooth, Wi-Fi Direct, NFC C2 C2, C3 
+6. Make calls, send SMS, communicate with the user C3 D1, D2, E1, E2, E3 
+Prerequisites and setup 
+• Android Studio (current stable), Kotlin, XML layouts with ViewBinding (no Jetpack Compose in 
+this course). 
+• Project settings: Empty Views Activity template, minSdk 26, compileSdk 34 or higher. 
+• One emulator on API 34 with Google Play image. One physical phone per pair is strongly 
+recommended for D1, D2 (SIM), C3 (Bluetooth, NFC) and E3 (notifications on Android 13+). 
+• Internet access for C1 and C2. Students who finished Chapters 3 and 4 (lifecycle, XML UI) need 
+no other background. 
+The lab method: Predict, Build, Observe, Break, Explain 
+Every task follows the same six-step rhythm so students learn the habit, not only the API. 
+1. Predict. Before touching code, write one sentence in the worksheet: what will happen when I 
+run this? Predicting first exposes misconceptions and makes the result memorable. 
+2. Build. Type the code (do not paste); each block is short and has a comment saying what it does. 
+3. Observe (checkpoint). Run it and compare with the expected result. Get the instructor's initials 
+before moving on. 
+4. Break it. Deliberately cause the classic error (missing permission, wrong key, no app installed). 
+Read the Logcat message. Real developers spend most of their time here. 
+
+--- PAGE 2 ---
+5. Explain. Answer the reflection question in your own words. These mirror the C2 exam questions 
+(explain, compare, describe). 
+6. Challenge. One extension for fast pairs, aimed at the group project. Not required for the 
+checkpoint. 
+Working arrangement: pairs, with roles swapped every task (driver types, navigator reads the slide and 
+the worksheet). Each task lists its slide, time and Bloom level. 
+Session plan 
+Session Tasks Minutes 
+1. Inside the app (Part A) Lab 0 (15), A1 (20), A2 (30), A3 (25), A4 (25), A5 (30), 
+A6 (20), review (15) 
+180 
+2. Across processes and networks 
+(Parts B, C) 
+B1 (30), B2 (35), C1 (45), C2 (30), C3 (25), review 
+(15) 
+180 
+3. Phone and user (Parts D, E) D1 (25), D2 (25), E1 (20), E2 (30), E3 (40), Wrap-up 
+(40) 
+180 
+Conventions used in this manual 
+• Package name: my.edu.umt.campusconnect. Sub-packages partA to partE hold each task's 
+classes. 
+• Create each Activity with right-click package, New, Activity, Empty Views Activity. Untick 
+Launcher Activity. The wizard registers it in AndroidManifest.xml for you. 
+• Every task ends with one line added to the hub menu list built in Lab 0, so the app grows as the 
+course grows. 
+• A Worksheet line means write the answer in the lab report (a table is provided at the end of 
+each Part). 
+Lab 0: Project setup and component map 
+Slides 3, 4 (5.1) · 15 min · Outcome 1 (C2). Goal: create the CampusConnect hub app and place the four 
+Android components on a map you will complete during the lab. 
+Predict 
+Slide 4 says components cannot call each other's methods directly. Worksheet: in one sentence, how 
+would a login Activity open the home Activity? 
+Build 
+1. New project. Empty Views Activity. Name CampusConnect, package 
+my.edu.umt.campusconnect, language Kotlin, minSdk 26. 
+2. Turn on ViewBinding and Parcelize. In app/build.gradle.kts: 
+plugins { 
+    id("com.android.application") 
+
+--- PAGE 3 ---
+    id("org.jetbrains.kotlin.android") 
+    id("kotlin-parcelize")        // needed in A3 
+} 
+ 
+android { 
+    // ... 
+    buildFeatures { viewBinding = true } 
+} 
+3. Simplify the template. If the generated MainActivity calls enableEdgeToEdge() or sets a 
+window-insets listener, delete those lines. They are not part of this chapter. 
+4. Hub layout. Replace activity_main.xml: 
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" 
+    android:layout_width="match_parent" 
+    android:layout_height="match_parent"> 
+ 
+    <LinearLayout 
+        android:id="@+id/labList" 
+        android:layout_width="match_parent" 
+        android:layout_height="wrap_content" 
+        android:orientation="vertical" 
+        android:padding="16dp" /> 
+</ScrollView> 
+5. Hub code. Replace MainActivity.kt. The list is empty now; you add one line per task. 
+package my.edu.umt.campusconnect 
+ 
+import android.content.Intent 
+import android.os.Bundle 
+import androidx.appcompat.app.AppCompatActivity 
+import com.google.android.material.button.MaterialButton 
+import my.edu.umt.campusconnect.databinding.ActivityMainBinding 
+ 
+data class Lab(val code: String, val title: String, val slide: String, val target: 
+Class<*>) 
+ 
+class MainActivity : AppCompatActivity() { 
+ 
+    private lateinit var binding: ActivityMainBinding 
+ 
+    private val labs = listOf<Lab>( 
+        // Add one line per task, for example (from A1): 
+        // Lab("A1", "Explicit Intent", "5.2", ExplicitSenderActivity::class.java), 
+    ) 
+ 
+    override fun onCreate(savedInstanceState: Bundle?) { 
+        super.onCreate(savedInstanceState) 
+        binding = ActivityMainBinding.inflate(layoutInflater) 
+        setContentView(binding.root) 
+        title = "CampusConnect Labs" 
+ 
+        labs.forEach { lab -> 
+            val button = MaterialButton(this).apply { 
+                text = "${lab.code}  ${lab.title}  (slide ${lab.slide})" 
+                isAllCaps = false 
+
+--- PAGE 4 ---
+                setOnClickListener { 
+                    startActivity(Intent(this@MainActivity, lab.target)) // explained 
+in A1 
+                } 
+            } 
+            binding.labList.addView(button) 
+        } 
+    } 
+} 
+6. Check the theme. themes.xml must extend a Theme.Material3.* parent. Snackbar (E1) and 
+MaterialAlertDialogBuilder (E2) need it. 
+Observe (checkpoint) 
+The app launches and shows an empty screen titled CampusConnect Labs. Gradle sync is green. 
+Instructor initials: ____ 
+Break it 
+Remove viewBinding = true, sync, and read the error on ActivityMainBinding. Put it back. Lesson: 
+a missing build flag shows up far from its cause. 
+Explain: component map (complete as you go) 
+Slide 4 lists four components. Fill the table during the lab; each row is a C2 revision question. 
+Component One-line role Where you will meet it in 
+this lab 
+Your example 
+Activity One screen with a UI A1 to A5, D, E  
+Service Background work, no UI B1, B2  
+BroadcastReceiver Receives announcements A6  
+ContentProvider Shares data between apps A4 (the picked image URI 
+starts with content://) 
+ 
+Challenge 
+Add a second text line under each button showing the slide section, for example by using a two-line 
+button text. Keep the Lab data class unchanged. 
+Part A: Inter-component communication 
+The other end of the conversation is another component in the same app (slide 3). Tasks A1 to A3 cover 
+Intents and data passing; A4 to A6 follow in the next section. 
+A1: Explicit Intent and extras 
+Slides 5, 6 (5.2), 7 back stack · 20 min · C3. Goal: move from one Activity to another and carry data. 
+
+--- PAGE 5 ---
+Predict. Worksheet: an explicit Intent "names the target". Which line of code will contain that name? 
+Build. 
+1. Create ExplicitSenderActivity and ExplicitReceiverActivity in package partA. 
+2. Sender layout activity_explicit_sender.xml: 
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" 
+    android:layout_width="match_parent" android:layout_height="match_parent" 
+    android:orientation="vertical" android:padding="16dp"> 
+ 
+    <EditText android:id="@+id/etName" android:layout_width="match_parent" 
+        android:layout_height="wrap_content" android:hint="Your name" 
+        android:inputType="textPersonName" /> 
+ 
+    <Button android:id="@+id/btnSend" android:layout_width="match_parent" 
+        android:layout_height="wrap_content" android:text="Open receiver" /> 
+</LinearLayout> 
+3. Receiver layout activity_explicit_receiver.xml: a TextView with id tvGreeting (textSize 
+20sp) and a Button with id btnClose (text "Close"). 
+4. Sender code, inside onCreate after setContentView: 
+binding.btnSend.setOnClickListener { 
+    val intent = Intent(this, ExplicitReceiverActivity::class.java) // explicit: 
+names the target 
+    intent.putExtra(ExplicitReceiverActivity.EXTRA_NAME, 
+binding.etName.text.toString()) 
+    intent.putExtra(ExplicitReceiverActivity.EXTRA_YEAR, 2) 
+    startActivity(intent) 
+} 
+5. Receiver code: 
+class ExplicitReceiverActivity : AppCompatActivity() { 
+ 
+    companion object { 
+        const val EXTRA_NAME = "extra_name"   // one shared constant avoids typo bugs 
+        const val EXTRA_YEAR = "extra_year" 
+    } 
+ 
+    override fun onCreate(savedInstanceState: Bundle?) { 
+        super.onCreate(savedInstanceState) 
+        val binding = ActivityExplicitReceiverBinding.inflate(layoutInflater) 
+        setContentView(binding.root) 
+ 
+        val name = intent.getStringExtra(EXTRA_NAME) ?: "(no name)" 
+        val year = intent.getIntExtra(EXTRA_YEAR, 0) 
+        binding.tvGreeting.text = "Hello, $name (year $year)" 
+ 
+        binding.btnClose.setOnClickListener { finish() }   // pops this Activity off 
+the back stack 
+    } 
+} 
+6. Add the hub line in MainActivity (use Alt+Enter to import the class): 
+Lab("A1", "Explicit Intent", "5.2", ExplicitSenderActivity::class.java), 
+
+--- PAGE 6 ---
+7. Bundle version (slide 8). Replace the two putExtra lines with one Bundle and run again. The 
+receiver code does not change. 
+val extras = Bundle().apply { 
+    putString(ExplicitReceiverActivity.EXTRA_NAME, binding.etName.text.toString()) 
+    putInt(ExplicitReceiverActivity.EXTRA_YEAR, 2) 
+} 
+intent.putExtras(extras) 
+Checkpoint. Typing a name and tapping the button shows the greeting. Back returns to the sender with 
+the name still typed. Initials: ____ 
+Break it. Do each separately, read Logcat, then undo. 
+Change What you will see Lesson 
+Receiver reads key "name" instead 
+of EXTRA_NAME 
+Shows "(no name)" Keys must match exactly; 
+use constants 
+Remove the receiver's <activity> 
+entry from the manifest 
+ActivityNotFoundException: 
+Unable to find explicit 
+activity class 
+Every Activity must be 
+declared 
+Add finish() after 
+startActivity(intent) in the 
+sender, then press Back on the 
+receiver 
+App leaves instead of returning 
+to sender 
+finish() removes an 
+Activity from the back stack 
+(slide 7), the pattern used 
+after login 
+Explain. Worksheet: (1) What does a Bundle add on top of putExtra? (2) Why is an explicit Intent the 
+right choice here? 
+Challenge. Add a third extra, a Boolean isInternational, and show it as extra text. 
+A2: Implicit Intents, Intent Filters and package visibility 
+Slides 5, 6, 7 (5.2) · 30 min · C3. Goal: ask Android to find an app for an action, then make your own app 
+answer one. 
+Predict. Worksheet: if no installed app can handle an implicit Intent, will startActivity return quietly, 
+show a message, or crash? 
+Build, part 1: send implicit Intents. 
+1. Create ImplicitActivity with five buttons (btnWeb, btnMap, btnShare, btnEmail, btnCheck) 
+and a TextView tvResult. 
+2. Code: 
+class ImplicitActivity : AppCompatActivity() { 
+ 
+    private lateinit var binding: ActivityImplicitBinding 
+    private val umtSite = Uri.parse("https://www.umt.edu.my") 
+ 
+    override fun onCreate(savedInstanceState: Bundle?) { 
+        super.onCreate(savedInstanceState) 
+
+--- PAGE 7 ---
+        binding = ActivityImplicitBinding.inflate(layoutInflater) 
+        setContentView(binding.root) 
+ 
+        binding.btnWeb.setOnClickListener { 
+            launchSafely(Intent(Intent.ACTION_VIEW, umtSite)) 
+        } 
+ 
+        binding.btnMap.setOnClickListener { 
+            val geo = Uri.parse("geo:0,0?q=" + Uri.encode("Universiti Malaysia 
+Terengganu")) 
+            launchSafely(Intent(Intent.ACTION_VIEW, geo)) 
+        } 
+ 
+        binding.btnShare.setOnClickListener { 
+            val send = Intent(Intent.ACTION_SEND).apply { 
+                type = "text/plain" 
+                putExtra(Intent.EXTRA_TEXT, "Join the CampusConnect lab today!") 
+            } 
+            startActivity(Intent.createChooser(send, "Share via")) // always shows 
+the chooser 
+        } 
+ 
+        binding.btnEmail.setOnClickListener { 
+            val mail = Intent(Intent.ACTION_SENDTO).apply { 
+                data = Uri.parse("mailto:")            // only email apps respond 
+                putExtra(Intent.EXTRA_EMAIL, arrayOf("lecturer@example.com")) 
+                putExtra(Intent.EXTRA_SUBJECT, "Lab A2") 
+            } 
+            launchSafely(mail) 
+        } 
+    } 
+ 
+    private fun launchSafely(intent: Intent) { 
+        try { 
+            startActivity(intent) 
+        } catch (e: ActivityNotFoundException) { 
+            binding.tvResult.text = "No app can handle: ${intent.action}" 
+        } 
+    } 
+} 
+3. Hub line: Lab("A2", "Implicit Intent", "5.2", ImplicitActivity::class.java), 
+Observe. Web opens the browser, Map opens a map app (or the browser), Share shows the chooser, 
+Email opens an email app. On an emulator with no email app, Email shows the "No app" message: this is 
+the case slide 6 warns about. 
+Build, part 2: package visibility (slide 7). Add to btnCheck: 
+binding.btnCheck.setOnClickListener { 
+    val web = Intent(Intent.ACTION_VIEW, umtSite) 
+    val found = web.resolveActivity(packageManager) != null 
+    binding.tvResult.text = if (found) "A browser is visible" else "No visible app" 
+} 
+
+--- PAGE 8 ---
+Predict, then run on an API 30+ emulator. You should see "No visible app" although Chrome is installed, 
+because Android 11 hides other apps unless you ask. Fix it in AndroidManifest.xml, as a direct child of 
+<manifest> (outside <application>): 
+<queries> 
+    <intent> 
+        <action android:name="android.intent.action.VIEW" /> 
+        <data android:scheme="https" /> 
+    </intent> 
+</queries> 
+Run again: the result changes to "A browser is visible". Note that launching with startActivity worked 
+even before the fix; only looking up apps needs <queries>. 
+Build, part 3: receive an implicit Intent with an Intent Filter. 
+1. Create ShareReceiverActivity with a TextView tvShared and a Button btnDone that calls 
+finish(). 
+2. Declare the filter in the manifest. android:exported="true" is mandatory here because the 
+filter lets other apps start it: 
+<activity android:name=".partA.ShareReceiverActivity" android:exported="true"> 
+    <intent-filter> 
+        <action android:name="android.intent.action.SEND" /> 
+        <category android:name="android.intent.category.DEFAULT" /> 
+        <data android:mimeType="text/plain" /> 
+    </intent-filter> 
+</activity> 
+3. Read and validate the incoming data (best practice, slide 26): 
+val text = intent.getStringExtra(Intent.EXTRA_TEXT)?.take(500)   // cap the length 
+binding.tvShared.text = 
+    if (intent.action == Intent.ACTION_SEND && !text.isNullOrBlank()) text 
+    else "Nothing valid to show" 
+binding.btnDone.setOnClickListener { finish() } 
+Checkpoint. Tap Share in A2: CampusConnect now appears in the chooser (your own app answers your 
+own implicit Intent). Select it and the text appears. Also share text from Chrome or Messages to prove 
+another app can reach you. Initials: ____ 
+Break it. 
+Change What you will see Lesson 
+Delete android:exported from 
+the filtered Activity 
+Build error: android:exported 
+needs to be explicitly specified 
+Android 12 rule (slide 7) 
+Set exported="false" CampusConnect disappears 
+from the chooser 
+false means only your app 
+can start it. Default to false 
+unless outsiders must reach 
+it 
+Call 
+startActivity(Intent(Intent.A
+Crash with 
+ActivityNotFoundException 
+Always handle "no app" 
+
+--- PAGE 9 ---
+Change What you will see Lesson 
+CTION_VIEW, 
+Uri.parse("foo://bar"))) 
+without try/catch 
+Explain. Worksheet: fill the Intent anatomy table using what you wrote in A1 and A2 (slide 5). 
+Part Where it appeared in your code Value 
+Action   
+Data (URI)   
+Category AndroidManifest.xml, Intent Filter and launcher entry  
+Extras   
+Flags Add intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) to one 
+launch and note what changes in Recents 
+ 
+Also answer: why does Intent.createChooser() stop the "stuck default app" problem? 
+Challenge. Add a button that sends ACTION_SEND with type = "image/*" and notice that your text-
+only receiver no longer matches. 
+A3: Bundle, Parcelable and the size limit 
+Slide 8 (5.3) · 25 min · C3. Goal: send your own object between Activities, compare Parcelable with 
+Serializable, and see why large data must not travel in an Intent. 
+Predict. Worksheet: which will be faster to write to a Parcel, Parcelable or Serializable, and roughly how 
+many times faster? 
+Build. 
+1. Student.kt in package partA (the kotlin-parcelize plugin was enabled in Lab 0): 
+@Parcelize 
+data class Student(val name: String, val matric: String, val cgpa: Double) : 
+Parcelable 
+ 
+data class StudentS(val name: String, val matric: String, val cgpa: Double) : 
+java.io.Serializable 
+ 
+object StudentRepository {                       // stands in for a database 
+    private val data = mapOf( 
+        1 to Student("Aina", "S12345", 3.65), 
+        2 to Student("Hakim", "S12346", 3.20) 
+    ) 
+    fun find(id: Int): Student? = data[id] 
+} 
+2. Create ParcelSenderActivity with buttons btnParcel, btnId, btnBench, btnTooBig and a 
+TextView tvResult. Create StudentDetailActivity with a TextView tvDetail. 
+
+--- PAGE 10 ---
+3. Sender code: 
+binding.btnParcel.setOnClickListener {      // send the whole object 
+    val i = Intent(this, StudentDetailActivity::class.java) 
+    i.putExtra(StudentDetailActivity.EXTRA_STUDENT, Student("Aina", "S12345", 3.65)) 
+    startActivity(i) 
+} 
+ 
+binding.btnId.setOnClickListener {          // send only an ID (best practice) 
+    val i = Intent(this, StudentDetailActivity::class.java) 
+    i.putExtra(StudentDetailActivity.EXTRA_ID, 2) 
+    startActivity(i) 
+} 
+ 
+binding.btnBench.setOnClickListener { binding.tvResult.text = benchmark() } 
+ 
+binding.btnTooBig.setOnClickListener {      // deliberately wrong, see Break it 
+    val i = Intent(this, StudentDetailActivity::class.java) 
+    i.putExtra("blob", ByteArray(2 * 1024 * 1024)) 
+    startActivity(i) 
+} 
+4. Receiver StudentDetailActivity: 
+companion object { 
+    const val EXTRA_STUDENT = "extra_student" 
+    const val EXTRA_ID = "extra_id" 
+} 
+ 
+// inside onCreate, after setContentView 
+val student = IntentCompat.getParcelableExtra(intent, EXTRA_STUDENT, 
+Student::class.java) 
+    ?: StudentRepository.find(intent.getIntExtra(EXTRA_ID, -1)) 
+ 
+binding.tvDetail.text = student?.let { "${it.name}\n${it.matric}\nCGPA ${it.cgpa}" } 
+    ?: "Student not found" 
+5. Benchmark function, in the sender class: 
+private fun benchmark(): String { 
+    val p = Student("Aina", "S12345", 3.65) 
+    val s = StudentS("Aina", "S12345", 3.65) 
+ 
+    fun timeMs(write: (Parcel) -> Unit): Long { 
+        val t0 = System.nanoTime() 
+        repeat(5000) { 
+            val parcel = Parcel.obtain() 
+            write(parcel) 
+            parcel.recycle() 
+        } 
+        return (System.nanoTime() - t0) / 1_000_000 
+    } 
+ 
+    timeMs { it.writeParcelable(p, 0) }     // warm-up runs, results ignored 
+    timeMs { it.writeSerializable(s) } 
+    val parcelMs = timeMs { it.writeParcelable(p, 0) } 
+    val serialMs = timeMs { it.writeSerializable(s) } 
+
+--- PAGE 11 ---
+    return "Parcelable: $parcelMs ms\nSerializable: $serialMs ms (5000 writes)" 
+} 
+6. Hub line: Lab("A3", "Parcelable and size limit", "5.3", 
+ParcelSenderActivity::class.java), 
+Checkpoint. Send object and Send ID both show the student. Benchmark prints two numbers; Parcelable 
+is clearly smaller. Record them (numbers vary by device, the ratio is the lesson). Initials: ____ 
+Break it. Tap Too big. The app crashes; search Logcat for TransactionTooLargeException. Explain in 
+the worksheet why the fix on slide 8 (send an ID, load the rest from a repository) works: the Intent 
+buffer is shared (about 1 MB for the whole process), so the Intent should carry a key, not the data. 
+Explain. Worksheet: (1) Parcelable vs Serializable, two differences from your own measurements. (2) 
+What does @Parcelize save you from writing? 
+Challenge. Add a List<Student> to the repository and send only the selected index. 
+A4: Activity Result API 
+Slide 9 (5.4) · 25 min · C3. Goal: get an answer back from another screen or from the system, in three 
+steps: register, pick a contract, receive. 
+Predict. Worksheet: the old startActivityForResult needed a request code. What problem does a 
+request code solve, and why is it a source of bugs? 
+Build. 
+1. Declare a permission to test with, in the manifest, outside <application>: 
+<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" /> 
+2. Create ResultApiActivity with buttons btnPick, btnPhoto, btnAsk, btnPermission, an 
+ImageView imgPreview (height 200dp) and a TextView tvInfo. Create ChoiceActivity with 
+two buttons btnA ("Option A") and btnB ("Option B"). 
+3. ChoiceActivity returns its answer through setResult: 
+class ChoiceActivity : AppCompatActivity() { 
+    companion object { const val EXTRA_CHOICE = "extra_choice" } 
+ 
+    override fun onCreate(savedInstanceState: Bundle?) { 
+        super.onCreate(savedInstanceState) 
+        val b = ActivityChoiceBinding.inflate(layoutInflater) 
+        setContentView(b.root) 
+        b.btnA.setOnClickListener { reply("Option A") } 
+        b.btnB.setOnClickListener { reply("Option B") } 
+    } 
+ 
+    private fun reply(choice: String) { 
+        setResult(RESULT_OK, Intent().putExtra(EXTRA_CHOICE, choice)) 
+        finish() 
+    } 
+} 
+4. ResultApiActivity. Study the three numbered comments, they are the three steps on slide 9: 
+
+--- PAGE 12 ---
+class ResultApiActivity : AppCompatActivity() { 
+ 
+    private lateinit var binding: ActivityResultApiBinding 
+ 
+    // STEP 1 (register) + STEP 2 (contract): properties, so they exist before the 
+Activity starts 
+    private val pickImage = 
+registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? -> 
+        // STEP 3 (receive) 
+        if (uri != null) { 
+            binding.imgPreview.setImageURI(uri) 
+            binding.tvInfo.text = "Picked: $uri"      // starts with content:// 
+        } else binding.tvInfo.text = "No image chosen" 
+    } 
+ 
+    private val takePhoto = 
+registerForActivityResult(ActivityResultContracts.TakePicturePreview()) { bmp: 
+Bitmap? -> 
+        if (bmp != null) binding.imgPreview.setImageBitmap(bmp) 
+        else binding.tvInfo.text = "No photo taken" 
+    } 
+ 
+    private val askChoice = 
+registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> 
+        binding.tvInfo.text = if (r.resultCode == RESULT_OK) 
+            "Choice: ${r.data?.getStringExtra(ChoiceActivity.EXTRA_CHOICE)}" 
+        else "Cancelled" 
+    } 
+ 
+    private val askLocation = 
+registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> 
+        binding.tvInfo.text = if (granted) "Permission granted" else "Permission 
+denied" 
+    } 
+ 
+    override fun onCreate(savedInstanceState: Bundle?) { 
+        super.onCreate(savedInstanceState) 
+        binding = ActivityResultApiBinding.inflate(layoutInflater) 
+        setContentView(binding.root) 
+ 
+        binding.btnPick.setOnClickListener { pickImage.launch("image/*") } 
+        binding.btnPhoto.setOnClickListener { takePhoto.launch(null) } 
+        binding.btnAsk.setOnClickListener { askChoice.launch(Intent(this, 
+ChoiceActivity::class.java)) } 
+        binding.btnPermission.setOnClickListener { 
+            askLocation.launch(Manifest.permission.ACCESS_COARSE_LOCATION) 
+        } 
+    } 
+} 
+5. Hub line: Lab("A4", "Activity Result API", "5.4", 
+ResultApiActivity::class.java), 
+
+--- PAGE 13 ---
+Checkpoint. All four buttons work: an image from the gallery appears in the ImageView, a camera 
+thumbnail appears, Option A/B comes back as text, and the permission dialog returns granted or denied. 
+Initials: ____ 
+Break it. 
+Change What you will see Lesson 
+Move 
+registerForActivityResult(..
+.) inside a button's click listener 
+Crash: LifecycleOwners must call 
+register before they are STARTED 
+Register first, launch later 
+(slide 9, step 1) 
+Remove the <uses-permission> 
+line 
+The dialog never appears; the 
+result is always "denied" 
+The permission must also be 
+declared in the manifest 
+Press Back on ChoiceActivity 
+without choosing 
+"Cancelled" Always handle the not-OK 
+case 
+Explain. Worksheet: (1) Name the input and output types of GetContent, TakePicturePreview and 
+RequestPermission. (2) Give two reasons startActivityForResult is deprecated. (3) The 
+Component map: the picked image URI begins with content://. Which of the four components served 
+it? 
+Challenge. Replace GetContent with ActivityResultContracts.PickVisualMedia() (the system 
+photo picker) and note that it needs no storage permission. 
+A5: Fragments, Fragment Result and a shared ViewModel 
+Slide 10 (5.5) · 30 min · C3. Goal: make fragments talk without holding references to each other, using 
+the three tools on the slide, and see which one survives rotation. 
+Predict. Worksheet: after you rotate the phone, which will be kept: (a) a note sent by Fragment Result, 
+(b) a counter in a shared ViewModel? Why? 
+Build. 
+1. Add dependencies in app/build.gradle.kts (use newer versions if Android Studio suggests 
+them), then sync: 
+dependencies { 
+    implementation("androidx.fragment:fragment-ktx:1.8.5") 
+    implementation("androidx.lifecycle:lifecycle-livedata-ktx:2.8.7") 
+} 
+2. Create FragmentLabActivity with this layout. The header container stays empty on purpose, 
+because we will attach it in code with arguments: 
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" 
+    android:layout_width="match_parent" android:layout_height="match_parent" 
+    android:orientation="vertical" android:padding="16dp"> 
+ 
+    <androidx.fragment.app.FragmentContainerView android:id="@+id/fcvHeader" 
+        android:layout_width="match_parent" android:layout_height="wrap_content" /> 
+
+--- PAGE 14 ---
+ 
+    <androidx.fragment.app.FragmentContainerView android:id="@+id/fcvInput" 
+        android:name="my.edu.umt.campusconnect.partA.InputFragment" 
+        android:layout_width="match_parent" android:layout_height="wrap_content" /> 
+ 
+    <androidx.fragment.app.FragmentContainerView android:id="@+id/fcvCounter" 
+        android:name="my.edu.umt.campusconnect.partA.CounterFragment" 
+        android:layout_width="match_parent" android:layout_height="wrap_content" /> 
+ 
+    <androidx.fragment.app.FragmentContainerView android:id="@+id/fcvDisplay" 
+        android:name="my.edu.umt.campusconnect.partA.DisplayFragment" 
+        android:layout_width="match_parent" android:layout_height="wrap_content" /> 
+</LinearLayout> 
+3. Create four fragment layouts (right-click res/layout, New, Layout Resource File). Each is a 
+vertical LinearLayout containing: 
+Layout file Views (id, type) 
+fragment_header.xml tvHeader TextView, 22sp 
+fragment_input.xml etNote EditText (hint "Note"), btnSendNote Button ("Send 
+note") 
+fragment_counter.xml btnPlus Button ("+1") 
+fragment_display.xml tvNote TextView, tvCount TextView 
+4. Tool 1: Fragment arguments. HeaderFragment receives its title in a Bundle: 
+class HeaderFragment : Fragment(R.layout.fragment_header) { 
+    companion object { 
+        private const val ARG_TITLE = "arg_title" 
+        fun newInstance(title: String) = HeaderFragment().apply { 
+            arguments = bundleOf(ARG_TITLE to title) 
+        } 
+    } 
+ 
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) { 
+        view.findViewById<TextView>(R.id.tvHeader).text = 
+requireArguments().getString(ARG_TITLE) 
+    } 
+} 
+In FragmentLabActivity.onCreate, after setContentView: 
+if (savedInstanceState == null) {      // do not add it twice after rotation 
+    supportFragmentManager.beginTransaction() 
+        .replace(R.id.fcvHeader, HeaderFragment.newInstance("Fragment communication 
+lab")) 
+        .commit() 
+} 
+5. Tool 2: Fragment Result API. Sender and receiver share only a string key, never a reference: 
+class InputFragment : Fragment(R.layout.fragment_input) { 
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) { 
+        val et = view.findViewById<EditText>(R.id.etNote) 
+
+--- PAGE 15 ---
+        view.findViewById<Button>(R.id.btnSendNote).setOnClickListener { 
+            parentFragmentManager.setFragmentResult("note_request", bundleOf("note" 
+to et.text.toString())) 
+        } 
+    } 
+} 
+6. Tool 3: shared ViewModel. One class, two fragments: 
+class SharedViewModel : ViewModel() { 
+    private val _count = MutableLiveData(0) 
+    val count: LiveData<Int> = _count 
+    fun increment() { _count.value = (_count.value ?: 0) + 1 } 
+} 
+ 
+class CounterFragment : Fragment(R.layout.fragment_counter) { 
+    private val shared: SharedViewModel by activityViewModels()   // owner = the 
+Activity 
+ 
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) { 
+        view.findViewById<Button>(R.id.btnPlus).setOnClickListener { 
+shared.increment() } 
+    } 
+} 
+7. DisplayFragment listens to both the result and the ViewModel: 
+class DisplayFragment : Fragment(R.layout.fragment_display) { 
+    private val shared: SharedViewModel by activityViewModels() 
+ 
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) { 
+        val tvNote = view.findViewById<TextView>(R.id.tvNote) 
+        val tvCount = view.findViewById<TextView>(R.id.tvCount) 
+ 
+        parentFragmentManager.setFragmentResultListener("note_request", 
+viewLifecycleOwner) { _, bundle -> 
+            tvNote.text = "Note: ${bundle.getString("note")}" 
+        } 
+        shared.count.observe(viewLifecycleOwner) { tvCount.text = "Count: $it" }   // 
+LiveData: introduction only 
+    } 
+} 
+8. Hub line: Lab("A5", "Fragments and ViewModel", "5.5", 
+FragmentLabActivity::class.java), 
+Checkpoint. The header shows the title passed as an argument. Typing a note and tapping Send note 
+shows it in the display fragment. +1 updates the count. Now rotate the device: the count stays, the note 
+disappears. Compare with your prediction. Initials: ____ 
+Break it. 
+Change What you will see Lesson 
+Use a different key string in the 
+listener ("note_req") 
+The note never 
+appears, no error 
+A silent key mismatch; keep keys in 
+constants 
+
+--- PAGE 16 ---
+Change What you will see Lesson 
+In DisplayFragment use by 
+viewModels() instead of by 
+activityViewModels() 
+Count stays at 0 The two fragments now hold different 
+ViewModel instances; they must share 
+the same owner 
+Explain. Worksheet: (1) Why is it a bad idea for InputFragment to call a method on DisplayFragment 
+directly? (2) Choose the right tool and justify it: a detail screen tells a list screen "item saved" (one-off) 
+versus a cart total used by three screens (continuous). (3) Why did the note vanish but the count 
+survive? 
+Challenge. Pass a Student (from A3) to HeaderFragment as an argument and show the student's name. 
+A6: Broadcast and BroadcastReceiver 
+Slide 11 (5.6) · 20 min · C3. Goal: react to a system broadcast (airplane mode) and send your own 
+custom broadcast to more than one receiver. 
+Predict. Worksheet: why does Android 8 and later refuse most implicit broadcasts declared in the 
+manifest? 
+Build. 
+1. Create BroadcastActivity with buttons btnPing ("Send custom broadcast"), two TextViews 
+tvAirplane and tvPing. 
+2. Code. Registration is paired with unregistration in the matching lifecycle methods: 
+class BroadcastActivity : AppCompatActivity() { 
+ 
+    companion object { const val ACTION_PING = "my.edu.umt.campusconnect.LAB_PING" } 
+ 
+    private lateinit var binding: ActivityBroadcastBinding 
+    private var pingCount = 0 
+ 
+    private val airplaneReceiver = object : BroadcastReceiver() {          // system 
+broadcast 
+        override fun onReceive(context: Context, intent: Intent) { 
+            val on = intent.getBooleanExtra("state", false) 
+            val msg = if (on) "Airplane mode ON" else "Airplane mode OFF" 
+            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show() 
+            binding.tvAirplane.text = msg 
+        } 
+    } 
+ 
+    private val pingReceiverA = object : BroadcastReceiver() {             // custom 
+broadcast, receiver 1 
+        override fun onReceive(context: Context, intent: Intent) { 
+            binding.tvPing.text = "Receiver A got ping #${intent.getIntExtra("n", 
+0)}" 
+        } 
+    } 
+ 
+    private val pingReceiverB = object : BroadcastReceiver() {             // custom 
+
+--- PAGE 17 ---
+broadcast, receiver 2 
+        override fun onReceive(context: Context, intent: Intent) { 
+            Log.d("LAB", "Receiver B also got ping #${intent.getIntExtra("n", 0)}") 
+        } 
+    } 
+ 
+    override fun onCreate(savedInstanceState: Bundle?) { 
+        super.onCreate(savedInstanceState) 
+        binding = ActivityBroadcastBinding.inflate(layoutInflater) 
+        setContentView(binding.root) 
+ 
+        binding.btnPing.setOnClickListener { 
+            val ping = Intent(ACTION_PING) 
+                .setPackage(packageName)              // stay inside our own app 
+                .putExtra("n", ++pingCount) 
+            sendBroadcast(ping) 
+        } 
+    } 
+ 
+    override fun onStart() { 
+        super.onStart() 
+        val flag = ContextCompat.RECEIVER_NOT_EXPORTED 
+        ContextCompat.registerReceiver(this, airplaneReceiver, 
+            IntentFilter(Intent.ACTION_AIRPLANE_MODE_CHANGED), flag) 
+        ContextCompat.registerReceiver(this, pingReceiverA, 
+IntentFilter(ACTION_PING), flag) 
+        ContextCompat.registerReceiver(this, pingReceiverB, 
+IntentFilter(ACTION_PING), flag) 
+    } 
+ 
+    override fun onStop() { 
+        super.onStop() 
+        unregisterReceiver(airplaneReceiver) 
+        unregisterReceiver(pingReceiverA) 
+        unregisterReceiver(pingReceiverB) 
+    } 
+} 
+3. Hub line: Lab("A6", "Broadcast", "5.6", BroadcastActivity::class.java), 
+Checkpoint. On the emulator or phone, swipe down and toggle Airplane mode: a Toast and the text 
+appear. Tap Send custom broadcast: the text shows ping number N and Logcat (filter LAB) shows 
+receiver B reacting to the same ping, which is the one-to-many idea. Initials: ____ 
+Break it. Comment out the three unregisterReceiver calls, open the lab, then press Back. Search 
+Logcat for leaked IntentReceiver. Restore the calls. Lesson: dynamic registration must be paired with 
+unregistration. 
+Explain. Worksheet: (1) System versus custom broadcast, one example each. (2) Manifest registration 
+versus registerReceiver(): when does each work? (3) Why setPackage(packageName) and 
+RECEIVER_NOT_EXPORTED are good security habits. 
+Challenge. Register for Intent.ACTION_BATTERY_LOW as well and display a Toast. Test it with the 
+emulator's extended controls (battery section). 
+
+--- PAGE 18 ---
+Part A worksheet and review 
+Task Mechanism Best used when One thing that went 
+wrong in my lab 
+A1 Explicit Intent + extras   
+A2 Implicit Intent + Intent Filter   
+A3 Parcelable / ID only   
+A4 Activity Result API   
+A5 Fragment Result / shared ViewModel   
+A6 Broadcast   
+Review questions (C2). Answer without looking: (1) Explicit versus implicit Intent. (2) What does 
+android:exported control? (3) Why is Parcelable preferred over Serializable? (4) What replaced 
+startActivityForResult and why? (5) Which tool for a one-off result between fragments, and which 
+for continuous shared data? 
+Part B: Inter-process communication 
+The other end is a component in a different process (slide 3). Slide 12 says each app runs in its own 
+process; in these two tasks you will see the process boundary by printing process IDs, then cross it with a 
+Messenger. 
+B1: Bound Service (local binder) 
+Slides 12, 13 (5.7, 5.8) · 30 min · C3. Goal: build a bound service, connect to it with ServiceConnection, 
+and discover how its lifetime differs from a started service. 
+Predict. Worksheet: you leave the screen that is bound to a service, and no one else is bound. Will the 
+service be destroyed? Will it be destroyed if you also called startService() earlier? 
+Build. 
+1. Create the service with right-click package, New, Service, Service, name it CounterService in 
+partB. In the manifest, set android:exported="false" on its <service> element. 
+2. Service code. The three items on slide 13 are marked: 
+class CounterService : Service() { 
+ 
+    inner class LocalBinder : Binder() {                 // the doorway 
+        fun getService(): CounterService = this@CounterService 
+    } 
+ 
+    private val binder = LocalBinder() 
+    private var counter = 0 
+ 
+    override fun onCreate() { super.onCreate(); Log.d("LAB", "Service onCreate") } 
+ 
+
+--- PAGE 19 ---
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int { 
+        Log.d("LAB", "Service onStartCommand (started service)") 
+        return START_NOT_STICKY 
+    } 
+ 
+    override fun onBind(intent: Intent): IBinder = binder     // ITEM 1: onBind 
+returns the IBinder 
+ 
+    override fun onUnbind(intent: Intent?): Boolean { 
+        Log.d("LAB", "Service onUnbind") 
+        return super.onUnbind(intent) 
+    } 
+ 
+    override fun onDestroy() { Log.d("LAB", "Service onDestroy"); super.onDestroy() } 
+ 
+    fun nextNumber(): Int = ++counter                     // a method the client may 
+call 
+    fun pid(): Int = Process.myPid() 
+} 
+3. Create BoundServiceActivity with buttons btnNext, btnStart, btnStop, btnLoop and 
+TextViews tvStatus, tvNumber. 
+4. Activity code: 
+class BoundServiceActivity : AppCompatActivity() { 
+ 
+    private lateinit var binding: ActivityBoundServiceBinding 
+    private var service: CounterService? = null 
+    private var bound = false 
+ 
+    private val connection = object : ServiceConnection {          // ITEM 2: 
+ServiceConnection 
+        override fun onServiceConnected(name: ComponentName, binder: IBinder) { 
+            service = (binder as CounterService.LocalBinder).getService() 
+            bound = true 
+            Log.d("LAB", "binder class = ${binder.javaClass.name}") 
+            binding.tvStatus.text = "Bound. service pid ${service?.pid()}, my pid 
+${Process.myPid()}" 
+        } 
+        override fun onServiceDisconnected(name: ComponentName) { 
+            service = null; bound = false 
+            binding.tvStatus.text = "Disconnected" 
+        } 
+    } 
+ 
+    override fun onCreate(savedInstanceState: Bundle?) { 
+        super.onCreate(savedInstanceState) 
+        binding = ActivityBoundServiceBinding.inflate(layoutInflater) 
+        setContentView(binding.root) 
+ 
+        binding.btnNext.setOnClickListener { 
+            val s = service 
+            if (s != null) binding.tvNumber.text = "Number: ${s.nextNumber()}" 
+            else Toast.makeText(this, "Not bound yet", Toast.LENGTH_SHORT).show() 
+        } 
+
+--- PAGE 20 ---
+        binding.btnStart.setOnClickListener { startService(Intent(this, 
+CounterService::class.java)) } 
+        binding.btnStop.setOnClickListener { stopService(Intent(this, 
+CounterService::class.java)) } 
+        binding.btnLoop.setOnClickListener { 
+            val s = service ?: return@setOnClickListener 
+            val t0 = System.nanoTime() 
+            repeat(1000) { s.nextNumber() } 
+            binding.tvNumber.text = "1000 local calls: ${(System.nanoTime() - t0) / 
+1000} microseconds" 
+        } 
+    } 
+ 
+    override fun onStart() { 
+        super.onStart() 
+        bindService(Intent(this, CounterService::class.java), connection, 
+Context.BIND_AUTO_CREATE) // ITEM 3 
+    } 
+ 
+    override fun onStop() { 
+        super.onStop() 
+        if (bound) { unbindService(connection); bound = false } 
+    } 
+} 
+5. Hub line: Lab("B1", "Bound Service", "5.8", BoundServiceActivity::class.java), 
+Checkpoint. The status line shows two identical process IDs (same process: this is why a plain cast 
+works). Next number counts 1, 2, 3. Filter Logcat by LAB and watch the lifecycle messages. Initials: ____ 
+Experiment: service lifetime. Fill the worksheet table by doing each row, leaving the screen with Back 
+and re-entering. 
+Steps Logcat on leaving Counter after 
+re-entering 
+Why 
+Open screen, tap Next number 3 times, press Back, 
+re-enter 
+   
+Open screen, tap Start service, tap Next number 3 
+times, press Back, re-enter 
+   
+Tap Stop service while the screen is open, then leave    
+Expected pattern: a bound-only service is destroyed after the last client unbinds and the counter 
+restarts; a service that was also started stays alive until stopService. 
+Break it. 
+
+--- PAGE 21 ---
+Change What you will see Lesson 
+Remove 
+Context.BIND_AUTO_CREATE 
+onServiceConnected never fires; Next 
+number says "Not bound yet" 
+The flag tells Android to 
+create the service when 
+binding 
+Remove unbindService Logcat warns ServiceConnection ... 
+leaked when you leave 
+Pair bindService with 
+unbindService 
+Remove the if (s != null) 
+guard 
+NullPointerException if tapped 
+before connection 
+Binding is asynchronous 
+Explain. Worksheet: (1) Started versus bound service, one sentence each. (2) What do onBind(), 
+ServiceConnection and bindService() each do? (3) Why can the client cast the binder here? (Hint: 
+look at the two PIDs.) 
+Challenge. Add a BIND_AUTO_CREATE bound client in a second Activity and show that both clients see 
+the same counter. 
+B2: Messenger across processes 
+Slides 12, 14 (5.7, 5.9) · 35 min · C3. Goal: run a service in its own process and talk to it with Messenger, 
+measuring the cost of crossing the boundary. 
+Predict. Worksheet: in B1, the binder was cast to CounterService.LocalBinder. If the same service 
+ran in another process, what will happen to that cast, and what class will the binder be? 
+Build. 
+1. Create MessengerService in partB. In the manifest, give it its own process. exported stays 
+false because only our own app talks to it: 
+<service 
+    android:name=".partB.MessengerService" 
+    android:exported="false" 
+    android:process=":remote" /> 
+2. The service receives messages through one Handler, so they are processed one at a time: 
+class MessengerService : Service() { 
+ 
+    companion object { 
+        const val MSG_HELLO = 1 
+        const val MSG_REPLY = 2 
+        const val KEY_TEXT = "text" 
+        const val KEY_PID = "pid" 
+    } 
+ 
+    private class IncomingHandler(looper: Looper) : Handler(looper) { 
+        override fun handleMessage(msg: Message) { 
+            when (msg.what) { 
+                MSG_HELLO -> { 
+                    val text = msg.data.getString(KEY_TEXT).orEmpty().take(100)   // 
+validate input 
+
+--- PAGE 22 ---
+                    val reply = Message.obtain(null, MSG_REPLY).apply { 
+                        data = bundleOf( 
+                            KEY_TEXT to "Service received: $text", 
+                            KEY_PID to Process.myPid() 
+                        ) 
+                    } 
+                    try { msg.replyTo?.send(reply) }                               // 
+reply to the client's Messenger 
+                    catch (e: RemoteException) { Log.w("LAB", "Client is gone") } 
+                } 
+                else -> super.handleMessage(msg) 
+            } 
+        } 
+    } 
+ 
+    private lateinit var messenger: Messenger 
+ 
+    override fun onCreate() { 
+        super.onCreate() 
+        messenger = Messenger(IncomingHandler(Looper.getMainLooper())) 
+    } 
+ 
+    override fun onBind(intent: Intent): IBinder = messenger.binder 
+} 
+3. Create MessengerClientActivity with EditText etText, buttons btnSend, btnBench, and 
+TextViews tvStatus, tvReply. 
+4. Client code. The client has its own Messenger so the service can reply: 
+class MessengerClientActivity : AppCompatActivity() { 
+ 
+    private lateinit var binding: ActivityMessengerClientBinding 
+    private var serviceMessenger: Messenger? = null 
+    private var bound = false 
+    private var pending = 0 
+    private var t0 = 0L 
+ 
+    private val clientMessenger = Messenger(object : Handler(Looper.getMainLooper()) 
+{ 
+        override fun handleMessage(msg: Message) { 
+            if (msg.what != MessengerService.MSG_REPLY) return 
+            if (pending > 0) {                                             // 
+benchmark mode 
+                if (--pending == 0) { 
+                    binding.tvReply.text = "1000 round trips: 
+${SystemClock.elapsedRealtime() - t0} ms" 
+                } 
+            } else { 
+                binding.tvReply.text = 
+"${msg.data.getString(MessengerService.KEY_TEXT)}\n" + 
+                    "service pid ${msg.data.getInt(MessengerService.KEY_PID)}, my pid 
+${Process.myPid()}" 
+            } 
+        } 
+    }) 
+
+--- PAGE 23 ---
+ 
+    private val connection = object : ServiceConnection { 
+        override fun onServiceConnected(name: ComponentName, binder: IBinder) { 
+            serviceMessenger = Messenger(binder) 
+            bound = true 
+            Log.d("LAB", "binder class = ${binder.javaClass.name}") 
+            binding.tvStatus.text = "Connected" 
+        } 
+        override fun onServiceDisconnected(name: ComponentName) { 
+            serviceMessenger = null; bound = false 
+            binding.tvStatus.text = "Disconnected" 
+        } 
+    } 
+ 
+    private fun send(text: String) { 
+        val msg = Message.obtain(null, MessengerService.MSG_HELLO).apply { 
+            data = bundleOf(MessengerService.KEY_TEXT to text) 
+            replyTo = clientMessenger 
+        } 
+        try { serviceMessenger?.send(msg) } 
+        catch (e: RemoteException) { binding.tvStatus.text = "Send failed" } 
+    } 
+ 
+    override fun onCreate(savedInstanceState: Bundle?) { 
+        super.onCreate(savedInstanceState) 
+        binding = ActivityMessengerClientBinding.inflate(layoutInflater) 
+        setContentView(binding.root) 
+        binding.btnSend.setOnClickListener { send(binding.etText.text.toString()) } 
+        binding.btnBench.setOnClickListener { 
+            pending = 1000 
+            t0 = SystemClock.elapsedRealtime() 
+            repeat(1000) { send("ping $it") } 
+        } 
+    } 
+ 
+    override fun onStart() { 
+        super.onStart() 
+        bindService(Intent(this, MessengerService::class.java), connection, 
+Context.BIND_AUTO_CREATE) 
+    } 
+ 
+    override fun onStop() { 
+        super.onStop() 
+        if (bound) { unbindService(connection); bound = false } 
+    } 
+} 
+5. Hub line: Lab("B2", "Messenger IPC", "5.9", 
+MessengerClientActivity::class.java), 
+6. Security (slide 14), read and discuss. If another app had to bind to this service, you would 
+export it and protect it with a permission only apps signed by you can hold. Do not keep this 
+change for the lab. Just read it: 
+<permission android:name="my.edu.umt.campusconnect.permission.BIND_MESSENGER" 
+    android:protectionLevel="signature" /> 
+
+--- PAGE 24 ---
+ 
+<service android:name=".partB.MessengerService" 
+    android:exported="true" 
+    android:permission="my.edu.umt.campusconnect.permission.BIND_MESSENGER" 
+    android:process=":remote" /> 
+Checkpoint. Type text and tap Send: the reply shows two different process IDs. Logcat shows binder 
+class = android.os.BinderProxy, not your own class. Initials: ____ 
+Observe: the price of crossing a process (slide 12). Tap Round-trip x1000 in B2 and tap Call 1000 times 
+in B1. Record both numbers and compute the ratio. 
+Measurement Result Unit 
+1000 local calls (B1)  microseconds 
+1000 Messenger round trips (B2)  milliseconds 
+Ratio (convert to the same unit)  times slower 
+Break it. 
+Change What you will see Lesson 
+In onServiceConnected use 
+binder as 
+CounterService.LocalBinder 
+ClassCastException Across processes the client holds a 
+proxy, not your class: use Messenger or 
+AIDL 
+Remove 
+android:process=":remote" 
+Both PIDs are equal; 
+everything still works 
+Messenger works in-process too; the 
+attribute creates the boundary 
+Send a message with a different 
+what value 
+Nothing happens The when ignores unknown codes; 
+validate message types 
+Explain. Worksheet: (1) Messenger versus AIDL, using the four rows of slide 14. (2) Why are Messenger 
+requests handled one at a time? (3) Why is IPC not suited to many tiny calls? 
+Read: what AIDL looks like (no implementation required). An interface file replaces the message codes. 
+The build generates the packaging code, and clients may call from several threads at once, so the service 
+must be thread-safe. Enable it with buildFeatures { aidl = true }. 
+// IGreeter.aidl  (package my.edu.umt.campusconnect.partB) 
+interface IGreeter { 
+    String greet(String name); 
+    int add(int a, int b); 
+} 
+Challenge. Add MSG_ADD (code 3) that sends two numbers in the Bundle and replies with their sum. Then 
+write one paragraph: would this be better as AIDL? 
+
+--- PAGE 25 ---
+Part B worksheet and review 
+Question My answer 
+Why can apps not read each other's memory (slide 12)?  
+What is Binder, and who normally uses it directly?  
+When do I choose local binder, Messenger, AIDL?  
+What two protections should an exported service have?  
+Part C: Network communication 
+The other end is a remote server or a nearby device (slide 3). C1 and C2 are hands-on; C3 is a short 
+capability lab because slides 18 and 19 ask for concepts only. This part overlaps with Chapter 6 (Data 
+Acquisition), so keep C1 focused on the communication pattern. 
+C1: HTTP/REST with Retrofit and OkHttp 
+Slides 15, 16 (5.10) · 45 min · C3. Goal: call a public REST API, show the result in a RecyclerView, and 
+handle the three failure types (no connection, server error, bad data). 
+Predict. Worksheet: draw the four boxes from slide 16 (API interface, Retrofit, OkHttp, Server) and write 
+which one your code touches directly. 
+Build. 
+1. Dependencies, then sync: 
+dependencies { 
+    implementation("com.squareup.retrofit2:retrofit:2.11.0") 
+    implementation("com.squareup.retrofit2:converter-gson:2.11.0") 
+    implementation("com.squareup.okhttp3:logging-interceptor:4.12.0") 
+    implementation("androidx.recyclerview:recyclerview:1.3.2") 
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")   // 
+lifecycleScope 
+} 
+2. Manifest, outside <application>: the INTERNET permission is a normal permission, so there is 
+no runtime dialog. 
+<uses-permission android:name="android.permission.INTERNET" /> 
+3. Create package partC and the data class. The API (JSONPlaceholder) returns JSON users; Gson 
+matches fields by name: 
+data class User(val id: Int, val name: String, val email: String) 
+4. API interface (box 1 on slide 16). Each endpoint is one annotated function: 
+interface UserApi { 
+    @GET("users") 
+    suspend fun getUsers(): List<User> 
+ 
+    @GET("users/{id}") 
+
+--- PAGE 26 ---
+    suspend fun getUser(@Path("id") id: Int): User 
+ 
+    @GET("users") 
+    fun getUsersCall(): Call<List<User>>        // callback style, used in Break it 
+} 
+5. Retrofit on top of OkHttp (boxes 2 and 3). The interceptor prints each request to Logcat: 
+object ApiClient { 
+    private val okHttp = OkHttpClient.Builder() 
+        .addInterceptor(HttpLoggingInterceptor().apply { level = 
+HttpLoggingInterceptor.Level.BASIC }) 
+        .connectTimeout(10, TimeUnit.SECONDS) 
+        .readTimeout(10, TimeUnit.SECONDS) 
+        .build() 
+ 
+    val userApi: UserApi by lazy { 
+        Retrofit.Builder() 
+            .baseUrl("https://jsonplaceholder.typicode.com/")   // must end with / 
+            .client(okHttp) 
+            .addConverterFactory(GsonConverterFactory.create())   // JSON to User 
+objects 
+            .build() 
+            .create(UserApi::class.java) 
+    } 
+} 
+6. Row layout item_user.xml: a vertical LinearLayout (padding 12dp) with tvName (TextView, 
+18sp, bold) and tvEmail (TextView). Screen layout activity_retrofit.xml: btnLoad ("Load 
+users"), btnBad ("Request missing user"), btnRetry ("Retry", visibility="gone"), progress 
+(ProgressBar, gone), tvError (TextView, red, gone) and rvUsers (RecyclerView, fills the rest). 
+7. Adapter: 
+class UserAdapter : RecyclerView.Adapter<UserAdapter.VH>() { 
+    private var items = emptyList<User>() 
+ 
+    fun submit(list: List<User>) { items = list; notifyDataSetChanged() } 
+ 
+    class VH(val b: ItemUserBinding) : RecyclerView.ViewHolder(b.root) 
+ 
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) = 
+        VH(ItemUserBinding.inflate(LayoutInflater.from(parent.context), parent, 
+false)) 
+ 
+    override fun getItemCount() = items.size 
+ 
+    override fun onBindViewHolder(holder: VH, position: Int) { 
+        holder.b.tvName.text = items[position].name 
+        holder.b.tvEmail.text = items[position].email 
+    } 
+} 
+8. Activity. Note the three catch blocks: they answer slide 15's third card, errors: 
+class RetrofitActivity : AppCompatActivity() { 
+ 
+    private lateinit var binding: ActivityRetrofitBinding 
+
+--- PAGE 27 ---
+    private val adapter = UserAdapter() 
+    private var lastAction: () -> Unit = { loadUsers() } 
+ 
+    override fun onCreate(savedInstanceState: Bundle?) { 
+        super.onCreate(savedInstanceState) 
+        binding = ActivityRetrofitBinding.inflate(layoutInflater) 
+        setContentView(binding.root) 
+ 
+        binding.rvUsers.layoutManager = LinearLayoutManager(this) 
+        binding.rvUsers.adapter = adapter 
+ 
+        binding.btnLoad.setOnClickListener { lastAction = { loadUsers() }; 
+lastAction() } 
+        binding.btnBad.setOnClickListener { lastAction = { loadMissingUser() }; 
+lastAction() } 
+        binding.btnRetry.setOnClickListener { lastAction() } 
+    } 
+ 
+    private fun loadUsers() = request { adapter.submit(ApiClient.userApi.getUsers()) 
+} 
+ 
+    private fun loadMissingUser() = request { ApiClient.userApi.getUser(9999) }   // 
+server answers 404 
+ 
+    private fun request(block: suspend () -> Unit) { 
+        binding.progress.visibility = View.VISIBLE 
+        binding.tvError.visibility = View.GONE 
+        binding.btnRetry.visibility = View.GONE 
+        lifecycleScope.launch { 
+            try { 
+                block() 
+            } catch (e: HttpException) {                    // the server replied 
+with an error code 
+                showError("Server error ${e.code()}") 
+            } catch (e: IOException) {                      // no signal, timeout, 
+DNS 
+                showError("No connection. Check your network and retry.") 
+            } catch (e: JsonParseException) {               // body was not the JSON 
+we expected 
+                showError("The server sent unreadable data.") 
+            } finally { 
+                binding.progress.visibility = View.GONE 
+            } 
+        } 
+    } 
+ 
+    private fun showError(message: String) { 
+        binding.tvError.text = message 
+        binding.tvError.visibility = View.VISIBLE 
+        binding.btnRetry.visibility = View.VISIBLE 
+    } 
+} 
+9. Hub line: Lab("C1", "REST with Retrofit", "5.10", RetrofitActivity::class.java), 
+
+--- PAGE 28 ---
+Checkpoint. Load users fills the list with 10 users. Request missing user shows "Server error 404" and a 
+Retry button. Turn on Airplane mode and tap Load users: "No connection" appears, then turn it off and 
+tap Retry. Logcat (tag okhttp.OkHttp) shows each request line. Initials: ____ 
+Break it. 
+Change What you will see Lesson 
+Remove the INTERNET permission Failure mentioning Unable to 
+resolve host or missing 
+INTERNET permission 
+Slide 15: every call fails 
+without it 
+Change the base URL to http://... 
+(no s) 
+CLEARTEXT communication 
+... not permitted 
+Plain HTTP is blocked by 
+default; use HTTPS 
+Call 
+ApiClient.userApi.getUsersCall
+().execute() directly in a click 
+listener 
+NetworkOnMainThreadExcepti
+on 
+Never use the network on 
+the main thread 
+Replace that with 
+getUsersCall().enqueue(object 
+: Callback<List<User>> { ... 
+}) 
+Works. Results come on the 
+main thread 
+The Callback style is the 
+alternative to coroutines 
+Read: HTTP for local development only. If your server runs on your laptop (the emulator reaches it at 
+10.0.2.2), you may allow cleartext for that host in res/xml/network_security_config.xml and 
+point to it with android:networkSecurityConfig="@xml/network_security_config" on 
+<application>. Never ship this for a public host. 
+<network-security-config> 
+    <domain-config cleartextTrafficPermitted="true"> 
+        <domain includeSubdomains="false">10.0.2.2</domain> 
+    </domain-config> 
+</network-security-config> 
+Explain. Worksheet: (1) What does OkHttp do and what does Retrofit add? (2) What is an interceptor 
+and name one real use. (3) Match: GET, POST, PUT, DELETE to read, create, update, remove; and 200, 
+404, 500 to their meaning. (4) Which catch block handled the missing user, and why did it not land in 
+the IOException block? 
+Challenge. Show the user's id and email in a MaterialAlertDialogBuilder (E2) when a row is 
+tapped. 
+C2: HTTP versus WebSocket 
+Slide 17 (5.11) · 30 min · C3 (concept C2). Goal: open one persistent connection, send and receive text at 
+any time, and observe the lifecycle callbacks. 
+Predict. Worksheet: with HTTP, can a server tell the app "you have a new message" without being 
+asked? With WebSocket, how many connections are used for 10 messages? 
+
+--- PAGE 29 ---
+Build. 
+1. No new dependency: OkHttp (from C1) includes WebSocket. Create WebSocketActivity in 
+partC with btnConnect, btnDisconnect, btnSend, EditText etMessage, a TextView 
+tvStatus and a scrollable TextView tvLog inside a ScrollView. 
+2. Code. Callbacks arrive on a background thread, so every UI update goes through 
+runOnUiThread: 
+class WebSocketActivity : AppCompatActivity() { 
+ 
+    private lateinit var binding: ActivityWebSocketBinding 
+    private val client = OkHttpClient() 
+    private var socket: WebSocket? = null 
+ 
+    private val listener = object : WebSocketListener() { 
+        override fun onOpen(webSocket: WebSocket, response: Response) { 
+            log("Connected") 
+            runOnUiThread { binding.tvStatus.text = "Status: connected" } 
+        } 
+        override fun onMessage(webSocket: WebSocket, text: String) = log("Received: 
+$text") 
+        override fun onClosing(webSocket: WebSocket, code: Int, reason: String) { 
+            webSocket.close(1000, null) 
+            log("Closing: $code") 
+        } 
+        override fun onClosed(webSocket: WebSocket, code: Int, reason: String) { 
+            runOnUiThread { binding.tvStatus.text = "Status: closed" } 
+        } 
+        override fun onFailure(webSocket: WebSocket, t: Throwable, response: 
+Response?) { 
+            log("Failure: ${t.message}") 
+            runOnUiThread { binding.tvStatus.text = "Status: failed" } 
+        } 
+    } 
+ 
+    private fun log(line: String) = runOnUiThread { binding.tvLog.append(line + "\n") 
+} 
+ 
+    override fun onCreate(savedInstanceState: Bundle?) { 
+        super.onCreate(savedInstanceState) 
+        binding = ActivityWebSocketBinding.inflate(layoutInflater) 
+        setContentView(binding.root) 
+ 
+        binding.btnConnect.setOnClickListener { 
+            val request = Request.Builder().url("wss://ws.postman-
+echo.com/raw").build() 
+            socket = client.newWebSocket(request, listener) 
+        } 
+        binding.btnSend.setOnClickListener { 
+            val text = binding.etMessage.text.toString() 
+            val ok = socket?.send(text) ?: false 
+            log(if (ok) "Sent: $text" else "Not connected") 
+        } 
+        binding.btnDisconnect.setOnClickListener { socket?.close(1000, "bye") } 
+
+--- PAGE 30 ---
+    } 
+ 
+    override fun onStop() { 
+        super.onStop() 
+        socket?.close(1000, "screen hidden")      // a persistent connection costs 
+battery (slide 17) 
+        socket = null 
+    } 
+} 
+3. Hub line: Lab("C2", "WebSocket", "5.11", WebSocketActivity::class.java), 
+Checkpoint. Tap Connect, send three messages: each is echoed back by the server on the same 
+connection. Open Logcat to confirm there is only one connection line. Press Home and return: the 
+socket was closed in onStop. Initials: ____ 
+Server alternatives. The public echo server may be busy or blocked on some campus networks. 
+Alternatives: wss://echo.websocket.org (it sends one greeting message first), or run your own on the 
+lab PC with Node (npm install ws), then connect the emulator to ws://10.0.2.2:8080 (needs the 
+cleartext config from C1): 
+const { WebSocketServer } = require('ws'); 
+const wss = new WebSocketServer({ port: 8080 }); 
+wss.on('connection', (socket) => { 
+  socket.send('Welcome from the lab server'); 
+  socket.on('message', (data) => socket.send('echo: ' + data)); 
+}); 
+Break it. 
+Change What you will see Lesson 
+Tap Send before Connect "Not connected" send() returns false; always 
+check 
+Use a wrong URL 
+(wss://nonexistent.invalid) 
+onFailure with an unknown-
+host message 
+Handle failure, show a 
+message and allow retry 
+Update tvStatus directly inside 
+onOpen without runOnUiThread 
+CalledFromWrongThreadExcep
+tion 
+Callbacks are not on the main 
+thread 
+Remove the socket?.close(...) 
+in onStop 
+Connection stays open while 
+the screen is hidden 
+Close connections you do not 
+need 
+Explain. Worksheet: complete the table, then give one app idea from your group project that needs 
+WebSocket and one that is fine with HTTP. 
+Feature HTTP WebSocket 
+Connection   
+Who may speak first   
+Best for   
+
+--- PAGE 31 ---
+Challenge. Show a Snackbar (E1) when onFailure fires, with a Reconnect action. 
+C3: Bluetooth, Wi-Fi Direct and NFC: capability scanner 
+Slides 18, 19 (5.12, 5.13) · 25 min · C2 (with a small C3 part). Goal: tell which short-range radios a device 
+has, request the Android 12 Bluetooth permission correctly, and compare the three technologies. A full 
+connection is out of scope, as the slide notes say. 
+Predict. Worksheet: which of Bluetooth, Wi-Fi Direct and NFC would you pick to (a) share a 500 MB 
+video with a friend sitting next to you with no Wi-Fi router, (b) read a tag on a museum poster, (c) get 
+readings from a heart-rate band? 
+Build. 
+1. Manifest, outside <application>. required="false" lets the app install on devices without 
+the hardware: 
+<uses-feature android:name="android.hardware.bluetooth" android:required="false" /> 
+<uses-feature android:name="android.hardware.nfc" android:required="false" /> 
+ 
+<uses-permission android:name="android.permission.BLUETOOTH" 
+android:maxSdkVersion="30" /> 
+<uses-permission android:name="android.permission.BLUETOOTH_CONNECT" /> 
+<uses-permission android:name="android.permission.NFC" /> 
+2. Create ShortRangeActivity with tvFeatures, btnPaired, tvPaired, btnNfc, tvNfc 
+(TextViews and Buttons). 
+3. Code: 
+class ShortRangeActivity : AppCompatActivity() { 
+ 
+    private lateinit var binding: ActivityShortRangeBinding 
+ 
+    private val askBluetooth = 
+registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> 
+        if (granted) showPaired() else binding.tvPaired.text = "Permission denied: 
+cannot list paired devices" 
+    } 
+ 
+    override fun onCreate(savedInstanceState: Bundle?) { 
+        super.onCreate(savedInstanceState) 
+        binding = ActivityShortRangeBinding.inflate(layoutInflater) 
+        setContentView(binding.root) 
+ 
+        binding.tvFeatures.text = buildString { 
+            appendLine("Bluetooth Classic: ${has(PackageManager.FEATURE_BLUETOOTH)}") 
+            appendLine("Bluetooth Low Energy: 
+${has(PackageManager.FEATURE_BLUETOOTH_LE)}") 
+            appendLine("Wi-Fi Direct: ${has(PackageManager.FEATURE_WIFI_DIRECT)}") 
+            appendLine("NFC: ${has(PackageManager.FEATURE_NFC)}") 
+        } 
+ 
+        binding.btnPaired.setOnClickListener { 
+            val needsPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && 
+                ContextCompat.checkSelfPermission(this, 
+
+--- PAGE 32 ---
+Manifest.permission.BLUETOOTH_CONNECT) != 
+                PackageManager.PERMISSION_GRANTED 
+            if (needsPermission) 
+askBluetooth.launch(Manifest.permission.BLUETOOTH_CONNECT) else showPaired() 
+        } 
+ 
+        binding.btnNfc.setOnClickListener { 
+            val nfc = NfcAdapter.getDefaultAdapter(this) 
+            binding.tvNfc.text = when { 
+                nfc == null -> "No NFC hardware" 
+                !nfc.isEnabled -> "NFC is switched off" 
+                else -> "NFC is on" 
+            } 
+        } 
+    } 
+ 
+    private fun has(feature: String) = packageManager.hasSystemFeature(feature) 
+ 
+    @SuppressLint("MissingPermission")      // we check BLUETOOTH_CONNECT before 
+calling 
+    private fun showPaired() { 
+        val adapter = (getSystemService(Context.BLUETOOTH_SERVICE) as 
+BluetoothManager).adapter 
+        binding.tvPaired.text = when { 
+            adapter == null -> "This device has no Bluetooth adapter" 
+            !adapter.isEnabled -> "Bluetooth is switched off" 
+            adapter.bondedDevices.isEmpty() -> "No paired devices" 
+            else -> adapter.bondedDevices.joinToString("\n") { it.name ?: it.address 
+} 
+        } 
+    } 
+} 
+4. Hub line: Lab("C3", "Short-range radios", "5.12-5.13", 
+ShortRangeActivity::class.java), 
+Checkpoint. Run on the emulator and on a physical phone. The emulator usually reports most features 
+as false, which is itself the lesson: hardware-dependent features must be checked at run time. On the 
+phone, Paired devices shows the Android 12 permission dialog for Nearby devices, then your paired 
+devices. Initials: ____ 
+Break it. Deny the Bluetooth permission and tap again: the app must show the message, not crash. Then 
+remove the BLUETOOTH_CONNECT line from the manifest on an Android 12+ phone: the dialog never 
+appears, as in A4. 
+Explain. Complete the comparison (this is a C2 exam question type) and the scenario matching. 
+ NFC Bluetooth Classic Bluetooth LE Wi-Fi Direct 
+Typical range     
+Relative speed     
+Power use     
+
+--- PAGE 33 ---
+ NFC Bluetooth Classic Bluetooth LE Wi-Fi Direct 
+Needs a router?     
+Typical use     
+Android 12+ permission or note     
+Name the three steps of a Bluetooth connection (slide 18), and say why Android Beam is no longer 
+available and what is used instead (slide 19). 
+Challenge. Add a button that starts a BLE scan for five seconds and lists device names. It needs 
+BLUETOOTH_SCAN at run time on Android 12 and above. 
+Part D: Telephony communication 
+The other end is the phone network: a person you call or text (slide 3). Both tasks teach the same trade-
+off: let the system app do it (safe, no permission) or do it yourself (powerful, needs a runtime 
+permission and care). Use a physical phone with a SIM for real calls; on the emulator use the dialer and 
+another emulator instance (phone numbers 5554, 5556) to test. 
+D1: Phone calls with ACTION_DIAL and ACTION_CALL 
+Slide 20 (5.14) · 25 min · C3. Goal: open the dialer safely, place a call directly only with permission, and 
+handle denial without a crash. 
+Predict. Worksheet: which of ACTION_DIAL and ACTION_CALL needs a permission, and why would 
+Android make a direct call harder than opening a dialer? 
+Build. 
+1. Manifest, outside <application>. telephony is optional so the app still installs on tablets: 
+<uses-feature android:name="android.hardware.telephony" android:required="false" /> 
+<uses-permission android:name="android.permission.CALL_PHONE" /> 
+2. Create PhoneActivity in partD with EditText etNumber (inputType="phone"), buttons 
+btnDial, btnCall, and TextView tvStatus. 
+3. Code. Follow the decision in btnCall: already granted, ask for it, or explain first. 
+class PhoneActivity : AppCompatActivity() { 
+ 
+    private lateinit var binding: ActivityPhoneBinding 
+    private var pendingNumber: String? = null 
+ 
+    private val askCall = 
+registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> 
+        val number = pendingNumber ?: return@registerForActivityResult 
+        if (granted) { 
+            placeCall(number) 
+        } else {                                        // denied: never crash, fall 
+back to the safer action 
+            binding.tvStatus.text = "Permission denied. Opening the dialer instead." 
+            openDialer(number) 
+
+--- PAGE 34 ---
+        } 
+    } 
+ 
+    override fun onCreate(savedInstanceState: Bundle?) { 
+        super.onCreate(savedInstanceState) 
+        binding = ActivityPhoneBinding.inflate(layoutInflater) 
+        setContentView(binding.root) 
+ 
+        val hasTelephony = 
+packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY) 
+        if (!hasTelephony) binding.tvStatus.text = "This device has no telephony 
+hardware" 
+ 
+        binding.btnDial.setOnClickListener {            // safest: the user presses 
+the call button 
+            validNumber()?.let { openDialer(it) } 
+        } 
+ 
+        binding.btnCall.setOnClickListener { 
+            val number = validNumber() ?: return@setOnClickListener 
+            pendingNumber = number 
+            val granted = ContextCompat.checkSelfPermission(this, 
+Manifest.permission.CALL_PHONE) == 
+                PackageManager.PERMISSION_GRANTED 
+            when { 
+                granted -> placeCall(number) 
+                shouldShowRequestPermissionRationale(Manifest.permission.CALL_PHONE) 
+-> 
+                    AlertDialog.Builder(this) 
+                        .setTitle("Why we need this") 
+                        .setMessage("Calling directly saves you a tap. You can also 
+use Dial.") 
+                        .setPositiveButton("Continue") { _, _ -> 
+askCall.launch(Manifest.permission.CALL_PHONE) } 
+                        .setNegativeButton("Use Dial") { _, _ -> openDialer(number) } 
+                        .show() 
+                else -> askCall.launch(Manifest.permission.CALL_PHONE) 
+            } 
+        } 
+    } 
+ 
+    private fun validNumber(): String? { 
+        val cleaned = binding.etNumber.text.toString().replace(" ", "").replace("-", 
+"") 
+        return if (cleaned.matches(Regex("""^\+?[0-9]{7,15}$"""))) cleaned 
+        else { binding.etNumber.error = "Enter digits only, e.g. +60123456789"; null 
+} 
+    } 
+ 
+    private fun openDialer(number: String) = 
+        startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number"))) 
+ 
+    @SuppressLint("MissingPermission")      // the permission was checked or granted 
+before this call 
+    private fun placeCall(number: String) = 
+
+--- PAGE 35 ---
+        startActivity(Intent(Intent.ACTION_CALL, Uri.parse("tel:$number"))) 
+} 
+4. Hub line: Lab("D1", "Phone calls", "5.14", PhoneActivity::class.java), 
+Checkpoint. Dial opens the dialer with the number filled in and no permission dialog. Call shows the 
+permission dialog the first time; Allow starts the call at once, Deny opens the dialer instead. An invalid 
+number (for example 12 3) shows the error and does nothing. Initials: ____ 
+Break it. 
+Change What you will see Lesson 
+Delete the CALL_PHONE line from the 
+manifest, then tap Call 
+SecurityException: 
+Permission Denial ... 
+requires 
+android.permission.CALL_PHO
+NE 
+Declare the permission 
+and request it at run 
+time 
+Replace placeCall with a version 
+that skips the permission check, on a 
+fresh install 
+The same SecurityException A declared permission is 
+not a granted permission 
+Put spaces in the URI, 
+Uri.parse("tel:012 345") 
+The dialer shows a wrong or 
+empty number 
+Clean the number, as 
+slide 20 advises 
+Tap Deny twice (or choose Don't 
+allow), then Call again 
+The system stops asking; your 
+fallback still works 
+Plan for permanent 
+denial 
+Read: TelephonyManager (introduction). TelephonyManager can report the call state: idle, ringing, off-
+hook. Reading it needs READ_PHONE_STATE, and on Android 12 and above you register a 
+TelephonyCallback. You do not implement it in this lab; know what it is for (reacting to a call, for 
+example pausing audio). 
+Explain. Worksheet: (1) Fill the comparison. 
+ ACTION_DIAL ACTION_CALL 
+What happens   
+Permission   
+Your default choice and why   
+(2) What does your app do when the user denies the permission? (3) Why does Google Play restrict apps 
+that use call-related permissions? 
+Challenge. Open PhoneActivity from another Activity with the number in an Intent extra (A1) and pre-
+fill the field, so a staff list could start a call. 
+
+--- PAGE 36 ---
+D2: SMS through the SMS app and through SmsManager 
+Slide 21 (5.15) · 25 min · C3. Goal: send an SMS the safe way, then directly with SmsManager, splitting 
+long messages and learning the result through a PendingIntent. 
+Predict. Worksheet: a text of 400 characters is sent with SmsManager. Will it go as one message, and 
+how will the app find out whether it was sent? 
+Build. 
+1. Manifest, outside <application>: 
+<uses-permission android:name="android.permission.SEND_SMS" /> 
+2. Create SmsActivity with etNumber, etMessage, buttons btnApp ("Open SMS app"), 
+btnPreview ("Count parts"), btnDirect ("Send directly"), and TextView tvStatus. 
+3. Code: 
+class SmsActivity : AppCompatActivity() { 
+ 
+    companion object { const val ACTION_SMS_SENT = 
+"my.edu.umt.campusconnect.SMS_SENT" } 
+ 
+    private lateinit var binding: ActivitySmsBinding 
+    private var partsLeft = 0 
+ 
+    // Status comes back as a broadcast (A6) triggered by a PendingIntent 
+    private val sentReceiver = object : BroadcastReceiver() { 
+        override fun onReceive(context: Context, intent: Intent) { 
+            partsLeft-- 
+            val result = if (resultCode == Activity.RESULT_OK) "Part sent" else 
+"Failed (code $resultCode)" 
+            binding.tvStatus.text = "$result. Parts left: $partsLeft" 
+        } 
+    } 
+ 
+    private val askSms = 
+registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> 
+        if (granted) sendDirect() 
+        else binding.tvStatus.text = "Permission denied. Use the SMS app option 
+instead." 
+    } 
+ 
+    override fun onCreate(savedInstanceState: Bundle?) { 
+        super.onCreate(savedInstanceState) 
+        binding = ActivitySmsBinding.inflate(layoutInflater) 
+        setContentView(binding.root) 
+ 
+        // Approach 1: the phone's own SMS app. No permission needed. The user 
+presses send. 
+        binding.btnApp.setOnClickListener { 
+            val number = binding.etNumber.text.toString().trim() 
+            val intent = Intent(Intent.ACTION_SENDTO, 
+Uri.parse("smsto:$number")).apply { 
+                putExtra("sms_body", binding.etMessage.text.toString()) 
+            } 
+
+--- PAGE 37 ---
+            try { startActivity(intent) } 
+            catch (e: ActivityNotFoundException) { binding.tvStatus.text = "No SMS 
+app found" } 
+        } 
+ 
+        binding.btnPreview.setOnClickListener { 
+            val parts = smsManager().divideMessage(binding.etMessage.text.toString()) 
+            binding.tvStatus.text = "${binding.etMessage.text.length} characters = 
+${parts.size} SMS part(s)" 
+        } 
+ 
+        // Approach 2: send directly. Needs the SEND_SMS runtime permission. 
+        binding.btnDirect.setOnClickListener { 
+            val granted = ContextCompat.checkSelfPermission(this, 
+Manifest.permission.SEND_SMS) == 
+                PackageManager.PERMISSION_GRANTED 
+            if (granted) sendDirect() else 
+askSms.launch(Manifest.permission.SEND_SMS) 
+        } 
+    } 
+ 
+    private fun smsManager(): SmsManager = 
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) 
+getSystemService(SmsManager::class.java) 
+        else @Suppress("DEPRECATION") SmsManager.getDefault() 
+ 
+    @SuppressLint("MissingPermission") 
+    private fun sendDirect() { 
+        val number = binding.etNumber.text.toString().trim() 
+        val text = binding.etMessage.text.toString() 
+        if (number.isEmpty() || text.isBlank()) { binding.tvStatus.text = "Enter a 
+number and a message"; return } 
+ 
+        val sms = smsManager() 
+        val parts = sms.divideMessage(text)                       // split a long 
+text 
+        val sentIntent = PendingIntent.getBroadcast( 
+            this, 0, Intent(ACTION_SMS_SENT).setPackage(packageName), 
+PendingIntent.FLAG_IMMUTABLE 
+        ) 
+        val sentIntents = ArrayList<PendingIntent>(parts.map { sentIntent }) 
+        partsLeft = parts.size 
+        sms.sendMultipartTextMessage(number, null, parts, sentIntents, null) 
+        binding.tvStatus.text = "Sending ${parts.size} part(s)..." 
+    } 
+ 
+    override fun onStart() { 
+        super.onStart() 
+        ContextCompat.registerReceiver(this, sentReceiver, 
+IntentFilter(ACTION_SMS_SENT), 
+            ContextCompat.RECEIVER_NOT_EXPORTED) 
+    } 
+ 
+    override fun onStop() { 
+        super.onStop() 
+
+--- PAGE 38 ---
+        unregisterReceiver(sentReceiver) 
+    } 
+} 
+4. Hub line: Lab("D2", "SMS", "5.15", SmsActivity::class.java), 
+Checkpoint. Use the number of a classmate's phone or a second emulator (5556). Open SMS app opens 
+the messaging app with the number and text filled in. Count parts shows 1 part for a short text and 
+several for a 400-character text. Send directly shows the permission dialog the first time, then "Part 
+sent" for each part. Initials: ____ 
+Break it. Send an empty message and an empty number: your guard stops it. Deny the permission: the 
+app explains and offers the SMS app. Remove the unregisterReceiver call and leave the screen: look 
+for the leaked IntentReceiver warning from A6. 
+Read: receiving SMS (introduction). An app that must read incoming messages registers a receiver for 
+android.provider.Telephony.SMS_RECEIVED and needs the RECEIVE_SMS runtime permission. 
+Google Play allows SMS and Call Log permissions only for apps whose main purpose needs them (for 
+example the default SMS app), so most course projects should use the SMS-app approach. 
+override fun onReceive(context: Context, intent: Intent) { 
+    for (m in Telephony.Sms.Intents.getMessagesFromIntent(intent)) { 
+        Log.d("LAB", "From ${m.originatingAddress}: ${m.messageBody}") 
+    } 
+} 
+Explain. Worksheet: (1) Two approaches to send an SMS, with when you would choose each. (2) What 
+do divideMessage() and the PendingIntent do? (3) How is this the same trade-off as ACTION_DIAL 
+versus ACTION_CALL? 
+Challenge. Use the Activity Result API (A4) with the ActivityResultContracts.PickContact() 
+contract to choose the number from the phone's contacts. 
+Part D worksheet 
+For each scenario write the mechanism and the permission it needs. 
+Scenario Mechanism Permission 
+A student taps a lecturer's number on a staff directory   
+A taxi app calls the driver the moment the user taps "Call 
+driver" 
+  
+An app texts a one-time code to the user's own number   
+A chat app wants to read incoming SMS   
+Part E: Communication with the user 
+The other end is the person holding the phone (slide 3). The tools run from the lightest, a Toast, to the 
+heaviest, a Notification that reaches the user when the app is closed. The skill is choosing the least 
+intrusive tool that still works. 
+
+--- PAGE 39 ---
+E1: Toast and Snackbar 
+Slide 22 (5.16) · 20 min · C3. Goal: show brief information with a Toast and a message with an Undo 
+action with a Snackbar anchored above a floating button. 
+Predict. Worksheet: which of Toast and Snackbar can carry a button, and which one needs a view to 
+attach to? 
+Build. 
+1. Create ToastSnackbarActivity in partE. Layout, with a CoordinatorLayout root so the 
+Snackbar can move with the floating button: 
+<androidx.coordinatorlayout.widget.CoordinatorLayout 
+    xmlns:android="http://schemas.android.com/apk/res/android" 
+    android:id="@+id/root" 
+    android:layout_width="match_parent" android:layout_height="match_parent"> 
+ 
+    <LinearLayout android:layout_width="match_parent" 
+android:layout_height="wrap_content" 
+        android:orientation="vertical" android:padding="16dp"> 
+ 
+        <Button android:id="@+id/btnToast" android:layout_width="match_parent" 
+            android:layout_height="wrap_content" android:text="Show Toast" /> 
+        <Button android:id="@+id/btnToastLater" android:layout_width="match_parent" 
+            android:layout_height="wrap_content" android:text="Toast in 5 seconds 
+(press Home)" /> 
+        <TextView android:id="@+id/tvTask" android:layout_width="wrap_content" 
+            android:layout_height="wrap_content" android:padding="16dp" 
+            android:text="Task: finish the Chapter 5 lab" android:textSize="18sp" /> 
+        <Button android:id="@+id/btnDelete" android:layout_width="match_parent" 
+            android:layout_height="wrap_content" android:text="Delete task" /> 
+    </LinearLayout> 
+ 
+    <com.google.android.material.floatingactionbutton.FloatingActionButton 
+        android:id="@+id/fabAdd" android:layout_width="wrap_content" 
+        android:layout_height="wrap_content" android:layout_gravity="bottom|end" 
+        android:layout_margin="16dp" android:src="@android:drawable/ic_input_add" /> 
+</androidx.coordinatorlayout.widget.CoordinatorLayout> 
+2. Code: 
+class ToastSnackbarActivity : AppCompatActivity() { 
+ 
+    private lateinit var binding: ActivityToastSnackbarBinding 
+ 
+    override fun onCreate(savedInstanceState: Bundle?) { 
+        super.onCreate(savedInstanceState) 
+        binding = ActivityToastSnackbarBinding.inflate(layoutInflater) 
+        setContentView(binding.root) 
+ 
+        binding.btnToast.setOnClickListener { 
+            Toast.makeText(this, "Saved", Toast.LENGTH_SHORT).show()      // brief, 
+no buttons 
+        } 
+ 
+
+--- PAGE 40 ---
+        binding.btnToastLater.setOnClickListener { 
+            binding.root.postDelayed({ 
+                Toast.makeText(applicationContext, "Delayed toast", 
+Toast.LENGTH_LONG).show() 
+            }, 5000) 
+        } 
+ 
+        binding.btnDelete.setOnClickListener { 
+            binding.tvTask.visibility = View.GONE 
+            binding.btnDelete.isEnabled = false 
+            Snackbar.make(binding.root, "Task deleted", Snackbar.LENGTH_LONG) 
+                .setAnchorView(binding.fabAdd)                             // sits 
+above the button 
+                .setAction("UNDO") {                                        // the 
+user can act 
+                    binding.tvTask.visibility = View.VISIBLE 
+                    binding.btnDelete.isEnabled = true 
+                } 
+                .show() 
+        } 
+ 
+        binding.fabAdd.setOnClickListener { 
+            Snackbar.make(binding.root, "Add pressed", Snackbar.LENGTH_SHORT) 
+                .setAnchorView(binding.fabAdd).show() 
+        } 
+    } 
+} 
+3. Hub line: Lab("E1", "Toast and Snackbar", "5.16", 
+ToastSnackbarActivity::class.java), 
+Checkpoint. Show Toast flashes "Saved". Delete task hides the task and shows a Snackbar above the 
+floating button; UNDO brings the task back. Initials: ____ 
+Observe: Toast limits (slide 22). Tap Toast in 5 seconds, press Home at once and wait. Record whether 
+the toast appeared on your Android version. Behaviour depends on the version; the lesson is that a 
+Toast is not guaranteed to be seen, so it must not carry anything the user must read. 
+Break it. 
+Change What you will see Lesson 
+Set the app theme parent to a non-
+Material theme (for example 
+android:Theme.Material.Light) 
+Snackbar crashes with You 
+need to use a 
+Theme.AppCompat theme 
+Snackbar belongs to the 
+Material library (Lab 0, 
+step 6) 
+Remove setAnchorView The Snackbar covers the 
+floating button 
+Anchor to avoid hiding 
+controls 
+Try Toast.setView(...) with a 
+custom layout on a target SDK 30+ app 
+The custom view is ignored Custom toast views are 
+restricted 
+Explain. Worksheet: complete the table, then write the rule from the slide in your own words. 
+
+--- PAGE 41 ---
+ Toast Snackbar 
+Action button   
+Needs a view   
+Best for   
+Challenge. Replace the single TextView with the RecyclerView from C1. Delete a row, then restore it at 
+the same position on UNDO. 
+E2: Dialogs 
+Slide 23 (5.17) · 30 min · C3. Goal: build a confirmation dialog, list and input dialogs, date and time 
+pickers, and a DialogFragment that survives rotation. 
+Predict. Worksheet: if a plain AlertDialog is open and you rotate the phone, what happens to it? What 
+about a DialogFragment? 
+Build. 
+1. Create DialogActivity with buttons btnConfirm, btnSingle, btnMulti, btnInput, btnDate, 
+btnTime, btnFragment and a TextView tvResult. Create res/layout/dialog_input.xml: a 
+FrameLayout (padding 24dp) containing one EditText with id etInput and hint "Your 
+nickname". 
+2. DialogFragment in partE: 
+class ConfirmDialogFragment : DialogFragment() { 
+    override fun onCreateDialog(savedInstanceState: Bundle?): Dialog = 
+        MaterialAlertDialogBuilder(requireContext()) 
+            .setTitle("Submit lab report?") 
+            .setMessage("You cannot edit it after submitting.") 
+            .setNegativeButton("Not yet", null) 
+            .setPositiveButton("Submit") { _, _ -> 
+                parentFragmentManager.setFragmentResult("confirm_request", 
+bundleOf("answer" to true)) 
+            } 
+            .create() 
+} 
+3. DialogActivity. The result of the fragment dialog comes back through the Fragment Result 
+API from A5: 
+class DialogActivity : AppCompatActivity() { 
+ 
+    private lateinit var binding: ActivityDialogBinding 
+ 
+    override fun onCreate(savedInstanceState: Bundle?) { 
+        super.onCreate(savedInstanceState) 
+        binding = ActivityDialogBinding.inflate(layoutInflater) 
+        setContentView(binding.root) 
+ 
+        supportFragmentManager.setFragmentResultListener("confirm_request", this) { 
+_, b -> 
+
+--- PAGE 42 ---
+            binding.tvResult.text = "Submitted: ${b.getBoolean("answer")}" 
+        } 
+ 
+        // 1. Confirmation with up to three buttons 
+        binding.btnConfirm.setOnClickListener { 
+            MaterialAlertDialogBuilder(this) 
+                .setTitle("Delete this record?") 
+                .setMessage("This cannot be undone.") 
+                .setNegativeButton("Cancel", null) 
+                .setPositiveButton("Delete") { _, _ -> binding.tvResult.text = 
+"Deleted" } 
+                .show() 
+        } 
+ 
+        // 2. Single choice (radio buttons) 
+        binding.btnSingle.setOnClickListener { 
+            val cities = arrayOf("Kuala Terengganu", "Kuala Lumpur", "Johor Bahru") 
+            var selected = 0 
+            MaterialAlertDialogBuilder(this) 
+                .setTitle("Choose a city") 
+                .setSingleChoiceItems(cities, selected) { _, which -> selected = 
+which } 
+                .setNegativeButton("Cancel", null) 
+                .setPositiveButton("OK") { _, _ -> binding.tvResult.text = "City: 
+${cities[selected]}" } 
+                .show() 
+        } 
+ 
+        // 3. Multiple choice (checkboxes) 
+        binding.btnMulti.setOnClickListener { 
+            val subjects = arrayOf("Android", "Web", "AI") 
+            val checked = booleanArrayOf(true, false, false) 
+            MaterialAlertDialogBuilder(this) 
+                .setTitle("Interests") 
+                .setMultiChoiceItems(subjects, checked) { _, which, isChecked -> 
+checked[which] = isChecked } 
+                .setPositiveButton("OK") { _, _ -> 
+                    binding.tvResult.text = subjects.filterIndexed { i, _ -> 
+checked[i] }.joinToString() 
+                } 
+                .show() 
+        } 
+ 
+        // 4. Custom layout for input 
+        binding.btnInput.setOnClickListener { 
+            val view = layoutInflater.inflate(R.layout.dialog_input, null) 
+            val et = view.findViewById<EditText>(R.id.etInput) 
+            MaterialAlertDialogBuilder(this) 
+                .setTitle("Nickname") 
+                .setView(view) 
+                .setNegativeButton("Cancel", null) 
+                .setPositiveButton("Save") { _, _ -> binding.tvResult.text = "Hello, 
+${et.text}" } 
+                .show() 
+        } 
+
+--- PAGE 43 ---
+ 
+        // 5. Date picker. NOTE: the month is counted from 0 (January = 0). 
+        binding.btnDate.setOnClickListener { 
+            val c = Calendar.getInstance() 
+            DatePickerDialog(this, { _, y, m, d -> 
+                binding.tvResult.text = "Date: %04d-%02d-%02d".format(y, m + 1, d) 
+            }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), 
+c.get(Calendar.DAY_OF_MONTH)).show() 
+        } 
+ 
+        // 6. Time picker (24-hour) 
+        binding.btnTime.setOnClickListener { 
+            val c = Calendar.getInstance() 
+            TimePickerDialog(this, { _, h, min -> 
+                binding.tvResult.text = "Time: %02d:%02d".format(h, min) 
+            }, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), true).show() 
+        } 
+ 
+        // 7. DialogFragment: survives rotation 
+        binding.btnFragment.setOnClickListener { 
+            ConfirmDialogFragment().show(supportFragmentManager, "confirm") 
+        } 
+    } 
+} 
+4. Hub line: Lab("E2", "Dialogs", "5.17", DialogActivity::class.java), 
+Checkpoint. All seven buttons work and the result line updates. Rotation test: open the confirmation 
+dialog (button 1) and rotate: it disappears, and Logcat may warn of a leaked window. Open the 
+DialogFragment dialog (button 7) and rotate: it stays. Initials: ____ 
+Break it. 
+Change What you will see Lesson 
+Show the date as m instead of m + 1 Date is one month early Month indexing starts at 0 
+Use the wrong key ("confirm_req") 
+in the Activity listener 
+The fragment dialog closes but 
+the result never shows 
+Same key on both sides, as 
+in A5 
+Add three buttons plus a long 
+message 
+The dialog becomes crowded Dialogs hold a decision, 
+not a form 
+Explain. Worksheet: (1) When is a dialog better than a Snackbar, and when is it worse? (2) Why does a 
+DialogFragment survive rotation while the plain dialog does not? (3) Which of the seven dialogs would 
+you use in your group project and where? 
+Challenge. Add a Cancel handler to the date picker that shows a Snackbar "No date chosen". 
+E3: Notification 
+Slide 24 (5.18) · 40 min · C3. Goal: create notification channels, post a notification that opens a screen 
+through a PendingIntent, and handle the Android 13 permission. 
+
+--- PAGE 44 ---
+Predict. Worksheet: why do you think the user, not the developer, owns a channel's importance after it 
+is created? 
+Build. 
+1. Manifest, outside <application>: 
+<uses-permission android:name="android.permission.POST_NOTIFICATIONS" /> 
+2. Create NotificationTargetActivity (a TextView tvMessage and a Button btnDone calling 
+finish()), reading intent.getStringExtra(EXTRA_MSG) with const val EXTRA_MSG = 
+"extra_msg" in its companion object. 
+3. Create NotificationActivity with buttons btnDefault ("Notify: updates"), btnUrgent 
+("Notify: urgent"). Because minSdk is 26, channels always exist and no version check is needed 
+for them. 
+class NotificationActivity : AppCompatActivity() { 
+ 
+    companion object { 
+        const val CH_UPDATES = "updates" 
+        const val CH_URGENT = "urgent" 
+    } 
+ 
+    private lateinit var binding: ActivityNotificationBinding 
+    private var pendingChannel = CH_UPDATES 
+    private var nextId = 1 
+ 
+    private val askPost = 
+registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> 
+        if (granted) send(pendingChannel) 
+        else Snackbar.make(binding.root, "Notifications are off for this app.", 
+Snackbar.LENGTH_LONG) 
+            .setAction("Settings") { openNotificationSettings() } 
+            .show() 
+    } 
+ 
+    override fun onCreate(savedInstanceState: Bundle?) { 
+        super.onCreate(savedInstanceState) 
+        binding = ActivityNotificationBinding.inflate(layoutInflater) 
+        setContentView(binding.root) 
+ 
+        createChannels()                                   // safe to call every time 
+        binding.btnDefault.setOnClickListener { notifyOn(CH_UPDATES) } 
+        binding.btnUrgent.setOnClickListener { notifyOn(CH_URGENT) } 
+    } 
+ 
+    // Part 1: channels, created once, with a name, description and importance 
+    private fun createChannels() { 
+        val nm = getSystemService(NotificationManager::class.java) 
+        nm.createNotificationChannel( 
+            NotificationChannel(CH_UPDATES, "Course updates", 
+NotificationManager.IMPORTANCE_DEFAULT) 
+                .apply { description = "Lab and class announcements" }) 
+        nm.createNotificationChannel( 
+            NotificationChannel(CH_URGENT, "Urgent alerts", 
+
+--- PAGE 45 ---
+NotificationManager.IMPORTANCE_HIGH) 
+                .apply { description = "Exam and deadline changes" }) 
+    } 
+ 
+    // Part 2: the Android 13 permission 
+    private fun notifyOn(channelId: String) { 
+        pendingChannel = channelId 
+        val needsPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU 
+&& 
+            ContextCompat.checkSelfPermission(this, 
+Manifest.permission.POST_NOTIFICATIONS) != 
+            PackageManager.PERMISSION_GRANTED 
+        if (needsPermission) askPost.launch(Manifest.permission.POST_NOTIFICATIONS) 
+else send(channelId) 
+    } 
+ 
+    // Part 3: builder + PendingIntent 
+    @SuppressLint("MissingPermission") 
+    private fun send(channelId: String) { 
+        val open = Intent(this, NotificationTargetActivity::class.java).apply { 
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK 
+            putExtra(NotificationTargetActivity.EXTRA_MSG, "Opened from channel: 
+$channelId") 
+        } 
+        val pending = PendingIntent.getActivity( 
+            this, 0, open, PendingIntent.FLAG_IMMUTABLE or 
+PendingIntent.FLAG_UPDATE_CURRENT 
+        ) 
+        val notification = NotificationCompat.Builder(this, channelId) 
+            .setSmallIcon(android.R.drawable.stat_notify_chat)    // replace with 
+your own icon later 
+            .setContentTitle("CampusConnect") 
+            .setContentText("Lab 5 is open. Tap to continue.") 
+            .setContentIntent(pending)                            // what happens on 
+tap 
+            .setAutoCancel(true)                                  // dismiss after 
+tap 
+            .build() 
+        NotificationManagerCompat.from(this).notify(nextId++, notification) 
+    } 
+ 
+    private fun openNotificationSettings() { 
+        startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS) 
+            .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)) 
+    } 
+} 
+4. Hub line: Lab("E3", "Notification", "5.18", NotificationActivity::class.java), 
+Checkpoint. On Android 13 or higher, the first tap shows the permission dialog. Notify: updates posts a 
+notification in the shade; Notify: urgent appears as a banner at the top of the screen (heads-up). Tap 
+one: NotificationTargetActivity opens with the channel name, even if you closed CampusConnect 
+first. Long-press the app icon, open Notifications: two channels are listed, which the user can mute 
+separately. Initials: ____ 
+
+--- PAGE 46 ---
+Break it. 
+Change What you will see Lesson 
+Deny the permission No notification; the 
+Snackbar offers Settings 
+Always give the user a way back 
+Build with a channel id that was 
+never created, e.g. "nochannel" 
+Nothing shows; Logcat 
+says No Channel found 
+A channel is mandatory from 
+Android 8 
+Change IMPORTANCE_DEFAULT to 
+IMPORTANCE_HIGH in code and 
+rerun 
+Behaviour does not change Once created, importance 
+belongs to the user. Uninstall the 
+app to reset it 
+Remove FLAG_IMMUTABLE from the 
+PendingIntent 
+Crash on Android 12+ A PendingIntent must declare 
+mutability 
+Explain. Worksheet: (1) What are the roles of the channel, the builder, the PendingIntent and the 
+permission? (2) Give one example of good and one of bad importance level choice for your own app. (3) 
+Why does the PendingIntent work even when the app is not running? 
+Challenge. Add a NotificationCompat.Action button Snooze whose PendingIntent sends a 
+broadcast (A6) to a receiver that posts the notification again after 10 seconds. 
+Part E worksheet 
+Choose the best tool and justify it in one phrase. 
+Situation Toast, Snackbar, Dialog or Notification? Why 
+"File saved" after the user taps Save   
+An email was deleted and may be restored   
+"Delete your account?"   
+An order shipped while the app was closed   
+The user must pick a birth date   
+Wrap-up, assessment and instructor notes 
+The last 40 minutes pull the 17 tasks together with the two summary slides (25, 26), then students are 
+assessed on what they built and explained. 
+Slide coverage matrix 
+Every content slide of the deck is implemented by at least one task. 
+
+--- PAGE 47 ---
+Slide Topic Implemented in 
+1 to 3 Introduction, outcomes, chapter map Overview, Lab 0 
+4 (5.1) Four components Lab 0 component map; A1 
+Activity; A6 BroadcastReceiver; B1 
+Service; A4 content:// URI 
+(ContentProvider) 
+5 (5.2) Five parts of an Intent A1, A2 anatomy table 
+6 (5.2) Explicit and implicit Intents A1, A2 
+7 (5.2) Intent Filter, exported, <queries>, back stack A2, A1 break step 
+8 (5.3) Bundle, Parcelable, size limit A1 step 7, A3 
+9 (5.4) Activity Result API A4 
+10 (5.5) Fragment arguments, Fragment Result, shared 
+ViewModel, LiveData 
+A5 
+11 (5.6) Broadcast and BroadcastReceiver A6 
+12 (5.7) IPC concepts, Binder, cost B1, B2 (process IDs, timing) 
+13 (5.8) Bound Service B1 
+14 (5.9) Messenger versus AIDL, security B2 (Messenger, AIDL reading, 
+permission) 
+15 (5.10) HTTP/REST, INTERNET, HTTPS, errors C1 
+16 (5.10) OkHttp and Retrofit C1 
+17 (5.11) HTTP versus WebSocket C2 
+18 (5.12) Bluetooth C3 
+19 (5.13) Wi-Fi Direct and NFC C3 
+20 (5.14) Phone calls D1 
+21 (5.15) SMS D2 
+22 (5.16) Toast and Snackbar E1 
+23 (5.17) Dialogs E2 
+24 (5.18) Notification E3 
+25 (5.19) Choosing a mechanism Wrap-up decision table 
+26 (5.19) Best practices Wrap-up audit 
+
+--- PAGE 48 ---
+Final hub list 
+When all tasks are done, the labs list in MainActivity reads as follows. Use it to check your work. 
+private val labs = listOf( 
+    Lab("A1", "Explicit Intent", "5.2", ExplicitSenderActivity::class.java), 
+    Lab("A2", "Implicit Intent", "5.2", ImplicitActivity::class.java), 
+    Lab("A3", "Parcelable and size limit", "5.3", ParcelSenderActivity::class.java), 
+    Lab("A4", "Activity Result API", "5.4", ResultApiActivity::class.java), 
+    Lab("A5", "Fragments and ViewModel", "5.5", FragmentLabActivity::class.java), 
+    Lab("A6", "Broadcast", "5.6", BroadcastActivity::class.java), 
+    Lab("B1", "Bound Service", "5.8", BoundServiceActivity::class.java), 
+    Lab("B2", "Messenger IPC", "5.9", MessengerClientActivity::class.java), 
+    Lab("C1", "REST with Retrofit", "5.10", RetrofitActivity::class.java), 
+    Lab("C2", "WebSocket", "5.11", WebSocketActivity::class.java), 
+    Lab("C3", "Short-range radios", "5.12-5.13", ShortRangeActivity::class.java), 
+    Lab("D1", "Phone calls", "5.14", PhoneActivity::class.java), 
+    Lab("D2", "SMS", "5.15", SmsActivity::class.java), 
+    Lab("E1", "Toast and Snackbar", "5.16", ToastSnackbarActivity::class.java), 
+    Lab("E2", "Dialogs", "5.17", DialogActivity::class.java), 
+    Lab("E3", "Notification", "5.18", NotificationActivity::class.java), 
+) 
+Wrap-up 1: choose the mechanism (slide 25), 15 minutes 
+Working alone, fill the second column without looking at the slide, then compare with your partner, 
+then with the slide. Disagreements are the useful part. 
+# Situation Mechanism 
+1 The login screen opens the home screen and passes the user name  
+2 A profile screen lets the user pick a photo from the gallery  
+3 A detail fragment tells the list fragment "item saved"  
+4 Three fragments show the same shopping cart total  
+5 The app reacts when airplane mode changes  
+6 A controller app tells a music service in another process to pause  
+7 The app loads a product list from a server  
+8 A live chat shows messages the moment they arrive  
+9 "Item deleted" with a chance to undo  
+10 "Your order has shipped" while the app is closed  
+Wrap-up 2: best-practice audit (slide 26), 25 minutes 
+Open your finished project and tick each item only after you have checked it in the code or the manifest. 
+Security 
+
+--- PAGE 49 ---
+• ☐ Every <activity>, <service> and <receiver> has an explicit android:exported, and only 
+ShareReceiverActivity is true. 
+• ☐ Data arriving from outside is validated: the shared text is capped (A2), the Messenger text is 
+trimmed (B2), the phone number is checked (D1), the SMS fields are checked (D2). 
+• ☐ Custom broadcasts use setPackage(...) and RECEIVER_NOT_EXPORTED (A6, D2). 
+• ☐ No cleartext HTTP to a public host (C1). 
+• ☐ Any service that outsiders may bind to would be protected with a permission (B2 reading). 
+Performance and battery 
+• ☐ No network call on the main thread (C1). 
+• ☐ The WebSocket is closed in onStop (C2). 
+• ☐ Every registerReceiver has its unregisterReceiver (A6, D2) and every bindService has 
+its unbindService (B1, B2). 
+• ☐ No large object travels in an Intent (A3). 
+• ☐ No chatty IPC loop is left in production code (B2 benchmark button removed or labelled 
+debug). 
+The right choice. For three features of your group project, write the simplest mechanism that meets the 
+need and one reason a heavier tool is not needed. 
+Permission inventory. Complete the table, then delete every permission your project does not really 
+need before you submit. 
+Permission Used in Normal or runtime Keep for the final 
+project? Why 
+INTERNET C1, C2 Normal  
+ACCESS_COARSE_LOCATION A4 demo only Runtime  
+BLUETOOTH_CONNECT C3 Runtime (Android 12+)  
+NFC C3 Normal  
+CALL_PHONE D1 Runtime  
+SEND_SMS D2 Runtime  
+POST_NOTIFICATIONS E3 Runtime (Android 13+)  
+Assessment rubric (100 marks) 
+Component Marks Evidence Bloom 
+Working checkpoints 34 17 tasks, 2 marks each, instructor initials plus a 
+short demo of one task chosen at random 
+C3 
+
+--- PAGE 50 ---
+Component Marks Evidence Bloom 
+Break it and Explain 
+answers 
+30 The worksheet: correct, in the student's own words, 
+with the Logcat message quoted for each Break it 
+C2 
+Wrap-up tables and audit 16 Decision table (6), permission inventory (5), audit 
+ticks backed by code (5) 
+C2, C3 
+Code quality and security 10 Constants for keys and actions, explicit exported, 
+validation, paired register/unregister 
+C3 
+Group project plan 10 Three features of the project, each mapped to a 
+mechanism with a reason 
+C3 
+Mark descriptors for the two written components: full marks for an answer that is correct and applies 
+the idea to a new case; half for a correct definition without application; zero for a copy of the slide 
+wording or an unexplained claim. 
+Instructor notes 
+Pacing and the minimum path. If time is cut to two sessions, keep the core tasks in the table below and 
+let students do the others as take-home work. 
+Part Core (in class) Take-home 
+A Lab 0, A1, A2, A4, A5 A3, A6 
+B B2 B1 
+C C1 C2, C3 
+D D1 D2 
+E E1, E3 E2 
+Common problems and fixes. 
+Symptom Likely cause Fix 
+Unresolved reference: 
+ActivityXBinding 
+ViewBinding not enabled, or 
+the layout file was renamed 
+Check viewBinding = true, 
+sync, Build, Rebuild 
+Activity crashes with Unable to 
+find explicit activity class 
+Missing manifest entry Create Activities with the wizard 
+No permission dialog appears Permission missing from the 
+manifest, or already denied 
+twice 
+Add it; clear app data or 
+reinstall 
+Bluetooth, NFC or telephony 
+features show false 
+Emulator has no such 
+hardware 
+Use a physical phone for C3, D1, 
+D2 
+
+--- PAGE 51 ---
+Symptom Likely cause Fix 
+WebSocket connects on Wi-Fi at 
+home but not on campus 
+Network blocks wss or the 
+echo host 
+Switch to the local Node server 
+or another echo URL (C2) 
+Notifications never appear Notifications off on Android 
+13+, or channel id not created 
+Grant permission, check the 
+channel id 
+registerReceiver throws 
+RECEIVER_EXPORTED or 
+RECEIVER_NOT_EXPORTED 
+should be specified 
+Android 14 rule for non-system 
+broadcasts 
+Use 
+ContextCompat.registerRece
+iver with a flag, as in A6 
+Dependency version not found Version in the manual is older 
+than the one in the repository 
+Accept the version Android 
+Studio suggests 
+Answer key: Wrap-up decision table. 1 Intent with extras or Bundle (explicit). 2 Activity Result API 
+(GetContent). 3 Fragment Result API. 4 shared ViewModel. 5 BroadcastReceiver registered dynamically. 
+6 Messenger for simple messages, AIDL only if many methods or concurrency are needed. 7 Retrofit 
+with OkHttp. 8 WebSocket. 9 Snackbar with an Undo action. 10 Notification. 
+Answer key: part reviews. 
+• Part A. (1) Explicit names the target class; implicit names an action and the system picks the 
+app. (2) Whether other apps may start the component; it must be explicit when an Intent Filter 
+is present on Android 12 and above. (3) Parcelable is Android-specific and avoids reflection, so it 
+is faster; Serializable is easier but slower. (4) The Activity Result API 
+(registerForActivityResult): request and result sit together, no request codes, lifecycle 
+aware. (5) Fragment Result API for a one-off result, shared ViewModel for continuous data. 
+• Part B. Each app runs in its own process with its own memory and user ID, which is the basis of 
+Android security. Binder is the engine under bound services, Messenger and AIDL, rarely used 
+directly. Local binder for the same process, Messenger for simple message queues across 
+processes, AIDL for many methods or real concurrency. An exported service needs a permission 
+(signature level for your own apps) and validation of the caller. In the B2 timing, expect the 
+Messenger round trips to be several orders of magnitude slower per call than local calls; the 
+exact numbers depend on the device. 
+• Part C. C2 table: HTTP is separate request and response with the client speaking first and suits 
+ordinary data; WebSocket is one persistent two-way connection, either side may speak, and 
+suits real-time features. C3 predictions: (a) Wi-Fi Direct, (b) NFC, (c) Bluetooth Low Energy. 
+Bluetooth steps: scan, pair, connect. Android Beam was removed; use Nearby Share (Quick 
+Share) or a similar alternative. Typical ranges: NFC a few centimetres, Bluetooth a few metres, 
+Wi-Fi Direct longer and faster, with no router. 
+• Part D. Staff directory: ACTION_DIAL, no permission. Taxi app: ACTION_CALL, CALL_PHONE. One-
+time code to the user's own number: SmsManager with SEND_SMS (and note Google Play policy 
+limits), or the SMS app. Chat reading SMS: RECEIVE_SMS, restricted by Google Play to qualifying 
+apps. 
+
+--- PAGE 52 ---
+• Part E. "File saved": Toast (a Snackbar is also acceptable). Email deleted: Snackbar with Undo. 
+Delete account: AlertDialog. Order shipped while closed: Notification. Birth date: 
+DatePickerDialog. 
+Using the Predict step well. Collect predictions before students run the code, by a show of hands or a 
+quick poll. A wrong prediction followed by a visible result is the strongest teaching moment in the lab; 
+do not skip it to save time. 
+Linking to the group project. At the end of each part, ask each group to name one feature of their 
+project that uses a mechanism from that part. These notes become the "Group project plan" marks. 
